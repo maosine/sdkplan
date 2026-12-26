@@ -3,6 +3,7 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { draft, kit, report, change, validate } from './lib/engine.js'
 import { catalog, planFile, checkedRead, managedPlan } from './lib/workspace.js'
+import { register } from './lib/names.js'
 import { checkpoint } from './lib/history.js'
 import { legacy, hasLegacy, ensureWorkspace } from './lib/storage.js'
 import { migrate } from './lib/migrate.js'
@@ -17,7 +18,9 @@ try {
     else if (a === '--dry-run') opt.dry = true
     else if (a === '--cascade') opt.cascade = true
     else if (
-      ['--plan', '--root', '--file', '--port', '--title', '--reason', '--evidence', '--example'].includes(a) &&
+      ['--plan', '--root', '--file', '--port', '--title', '--name', '--reason', '--evidence', '--example'].includes(
+        a,
+      ) &&
       argv.length &&
       !argv[0].startsWith('--') &&
       argv[0].trim()
@@ -29,6 +32,8 @@ try {
   const [cmd, a, b] = args,
     root = path.resolve(opt.root || path.dirname(kit)),
     workspace = path.join(root, '.sdkplan')
+  if (opt.name && (!['plan', 'init', 'rename'].includes(cmd) || opt.file))
+    throw Error('--name 仅用于按标识创建计划或改名')
   if (cmd === 'migrate') {
     if (opt.file || opt.plan) throw Error('迁移面向整个工作区，不能指定单份计划')
     console.log(JSON.stringify(migrate(legacy, workspace, opt.dry), null, 2))
@@ -39,7 +44,7 @@ try {
   const file = path.resolve(opt.file || planFile(opt.plan, workspace))
   if ((cmd === 'update' || cmd === 'plan' || cmd === 'init') && file.startsWith(legacy + path.sep))
     throw Error('请使用业务项目 .sdkplan 目录，不要写入旧工具工作区')
-  if (opt.dry && !['adapter', 'init', 'plan', 'update'].includes(cmd)) throw Error('该命令不支持 --dry-run')
+  if (opt.dry && !['adapter', 'init', 'plan', 'update', 'rename'].includes(cmd)) throw Error('该命令不支持 --dry-run')
   if (opt.cascade && (cmd !== 'update' || b !== 'In Progress')) throw Error('--cascade 仅用于任务返工')
   if (cmd === 'doctor' && a && !Object.hasOwn(targets, a)) throw Error('未知入口 ' + a)
   if (cmd === 'adapter' && (opt.file || opt.plan)) throw Error('入口面向整个工作区，请移除 --file 或 --plan')
@@ -47,7 +52,8 @@ try {
     throw Error('仅转入 Verified 时可提交 --evidence，其他状态请用 --reason')
   if (cmd === 'update' && args.length !== 3) throw Error('请指定任务编号和完整状态，含空格的状态需要加引号')
   const out = (x) => console.log(typeof x === 'string' ? x : JSON.stringify(x, null, 2))
-  const read = () => checkedRead(file, workspace, !opt.dry)
+  const read = () =>
+    checkedRead(cmd === 'dashboard' && !opt.file ? planFile(opt.plan, workspace) : file, workspace, !opt.dry)
   function write(p, create, original) {
     const id = managedPlan(file, workspace)
     if (create && fs.existsSync(file)) throw Error('计划已存在，禁止覆盖')
@@ -72,13 +78,26 @@ try {
     out(file)
   }
   switch (cmd) {
+    case 'rename': {
+      if (!opt.plan || !opt.name) throw Error('改名请指定 --plan 标识 --name 中文文件名')
+      const target = register(workspace, opt.plan, opt.name, undefined, opt.dry)
+      out({ preview: !!opt.dry, id: opt.plan, from: file, to: target })
+      break
+    }
     case 'plans': {
       const plans = catalog(workspace)
       out(
-        plans.map(({ id, error, plan, metrics }) =>
+        plans.map(({ id, file, error, plan, metrics }) =>
           error
-            ? { id, error }
-            : { id, title: plan.title, total: metrics.total, verified: metrics.verified, blocked: metrics.blocked },
+            ? { id, file, error }
+            : {
+                id,
+                file,
+                title: plan.title,
+                total: metrics.total,
+                verified: metrics.verified,
+                blocked: metrics.blocked,
+              },
         ),
       )
       if (plans.some((x) => x.error)) process.exitCode = 1
@@ -88,7 +107,22 @@ try {
     case 'plan': {
       let p = draft(opt.example || a, b, opt.title)
       if (opt.example) p = JSON.parse(fs.readFileSync(path.join(kit, 'examples', opt.example + '.json'), 'utf8'))
-      write(p, true)
+      let id = opt.plan || 'default',
+        name = opt.name
+      if (opt.file) {
+        const rel = path.relative(workspace, file)
+        if (rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) {
+          write(p, true)
+          break
+        }
+        const dir = path.dirname(file)
+        if (!file.endsWith('.json') || (dir !== workspace && dir !== path.join(workspace, 'plans')))
+          throw Error('请使用 .sdkplan/中文名称.json 或 .sdkplan/plans/中文名称.json')
+        name = path.basename(file, '.json')
+        if (dir !== workspace) id = name
+      }
+      const target = register(workspace, id, name, p, opt.dry)
+      out(opt.dry ? { preview: true, file: target, plan: p } : target)
       break
     }
     case 'validate':
@@ -162,7 +196,7 @@ try {
     }
     default:
       out(
-        'node sdkplan/cli.js [--plan 标识] migrate|plans|init|plan [new|existing|feature|global|fix] [L1|L2|L3] | validate | status | next | update ID STATUS [--cascade] [--reason TEXT] [--evidence TEXT] | adapter install|update|remove claude|codex|deepseek [--dry-run] | doctor | dashboard [--port N] [--root DIR] [--file FILE]',
+        'node sdkplan/cli.js [--plan 标识] migrate|plans|init|plan [new|existing|feature|global|fix] [L1|L2|L3] [--title 名称] [--name 中文文件名] | rename --plan 标识 --name 中文文件名 [--dry-run] | validate | status | next | update ID STATUS [--cascade] [--reason TEXT] [--evidence TEXT] | adapter install|update|remove claude|codex|deepseek [--dry-run] | doctor | dashboard [--port N] [--root DIR] [--file FILE]',
       )
       if (cmd && cmd !== 'help') process.exitCode = 1
   }

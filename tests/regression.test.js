@@ -107,7 +107,7 @@ test('两套独立工程，非默认目录、只读预演和多计划隔离', (t
         assert.equal(r.status, 0, r.stderr)
         return r.stdout
       }
-      const file = path.join(project, '.sdkplan', 'plan.json')
+      const file = path.join(project, '.sdkplan', '修复空搜索崩溃.json')
       ok('init', '--example', 'fix', '--dry-run')
       assert.ok(!fs.existsSync(file))
       ok('init', '--example', 'fix')
@@ -124,7 +124,18 @@ test('两套独立工程，非默认目录、只读预演和多计划隔离', (t
       assert.equal(readPlan(file).tasks[0].status, 'Ready')
       ok('update', 'T0', 'In Progress', '--plan', 'default')
       assert.equal(readPlan(file).tasks[0].status, 'In Progress')
-      assert.equal(readPlan(path.join(project, '.sdkplan', 'plans', 'other.json')).tasks[0].status, 'Backlog')
+      assert.equal(
+        readPlan(path.join(project, '.sdkplan', 'plans', '独立目标' + i + '.json')).tasks[0].status,
+        'Backlog',
+      )
+      ok('rename', '--plan', 'other', '--name', '迭代整改', '--dry-run')
+      assert.match(ok('plans'), /独立目标/)
+      ok('rename', '--plan', 'other', '--name', '迭代整改')
+      assert.equal(JSON.parse(ok('plans')).find((x) => x.id === 'other').file, 'plans/迭代整改.json')
+      ok('validate', '--plan', 'other')
+      assert.notEqual(run('plan', '--file', '.sdkplan/plans/english.json').status, 0)
+      ok('plan', '--file', '.sdkplan/plans/备用计划.json')
+      ok('validate', '--plan', '备用计划')
       assert.ok(!fs.existsSync(path.join(dir, 'workspace')))
       ok('adapter', 'remove', 'codex')
       assert.ok(!fs.existsSync(path.join(project, 'AGENTS.md')))

@@ -342,7 +342,7 @@ function portfolio() {
     stats.map(([label, n]) => '<div class="stat"><span>' + label + '</span><strong>' + n + '</strong></div>').join('') +
     '</div><h2>计划列表</h2><div class="plans">' +
     data.plans
-      .map(({ id, plan, metrics: m, error }, index) => {
+      .map(({ id, file, plan, metrics: m, error }, index) => {
         if (error) return '<div class="panel red">' + esc(idLabel(id)) + ' · 数据未同步<br>' + esc(error) + '</div>'
         return (
           '<button class="panel plan" data-index="' +
@@ -352,6 +352,8 @@ function portfolio() {
           '<h2>' +
           esc(plan.title) +
           '</h2><p>' +
+          esc('.sdkplan/' + file) +
+          '</p><p>' +
           esc(plan.goal) +
           '</p>' +
           line((m.passed ? '已通过 · ' : '任务验收率 ') + m.acceptance + '%', m.verified + ' / ' + m.total + ' 项') +
@@ -418,6 +420,7 @@ $('#picker').onchange = (e) => choose(e.target.value)
 $('form').onsubmit = async (e) => {
   e.preventDefault()
   const input = Object.fromEntries(new FormData(e.target))
+  if (!input.name) delete input.name
   if (!input.level) delete input.level
   const submit = $('form .primary')
   submit.disabled = true

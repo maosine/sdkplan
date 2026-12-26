@@ -35,7 +35,11 @@
       <h2>新建计划</h2>
       <label>计划名称<input name="title" required maxlength="120" placeholder="例如：消息批量导出" /></label>
       <label>计划标识<input name="id" required maxlength="64" placeholder="例如：批量导出" /></label>
-      <p>用于文件名和命令行。可用中文、小写字母、数字、短横线和下划线。</p>
+      <p>标识用于命令行，可含中文、小写字母、数字、短横线和下划线。</p>
+      <label
+        >中文文件名（可选）<input name="name" maxlength="64" placeholder="默认从计划名称生成，无需填写 .json"
+      /></label>
+      <p>文件名需含汉字，可搭配数字、短横线和下划线。</p>
       <label
         >场景<select name="scenario">
           <option value="feature">功能变更</option>

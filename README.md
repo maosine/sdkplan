@@ -25,14 +25,15 @@ project/
 ├── sdkplan/                    工具及规范，可独立升级或重新克隆
 ├── .sdkplan/                   本项目的计划数据
 │   ├── .gitignore              建议与计划一起提交
-│   ├── plan.json               默认计划，可选
+│   ├── 计划索引.json           标识与文件名对照表
+│   ├── 导出工单.json           默认计划，可选
 │   ├── plans/                  各独立计划
 │   ├── .history/               本地恢复快照，忽略
 │   └── backups/                入口备份与迁移归档，忽略
 └── 业务源码
 ~~~
 
-工具不会替你提交或上传计划。团队共享时检查计划和证据是否含敏感内容，在业务仓库提交 .sdkplan/.gitignore 以及需要共享的计划 JSON。新设备拉取业务仓库并安装工具依赖后，直接运行 plans 和 dashboard，无需重新创建计划。仅本地使用时，在业务仓库的 .git/info/exclude 加入 /.sdkplan/。已有项目自定的忽略规则会保留，可用 git status --untracked-files=all 核对。
+工具不会替你提交或上传计划。团队共享时检查计划和证据是否含敏感内容，在业务仓库提交 .sdkplan/.gitignore、计划索引.json 和索引对应的计划文件。新设备拉取业务仓库并安装工具依赖后，直接运行 plans 和 dashboard，无需重新创建计划。仅本地使用时，在业务仓库的 .git/info/exclude 加入 /.sdkplan/。已有项目自定的忽略规则会保留，可用 git status --untracked-files=all 核对。
 
 ### 从旧版本升级
 
@@ -58,7 +59,7 @@ migrate 从工具内旧 workspace/ 迁出计划、历史和备份。预检失败
 
 ## 多计划工作区
 
-正常启动 node sdkplan/cli.js dashboard，点击「全部计划」查看汇总和计划卡片。选择卡片或侧栏下拉框切换计划，点击「新建计划」创建独立草案。名称供人阅读，标识用于定位文件，不能重复。默认计划 default 仍用 .sdkplan/plan.json，其余计划用 .sdkplan/plans/标识.json。仅统计校验成功的计划，异常文件单独提示。界面显示中文状态，文件与命令仍使用原有状态值。
+正常启动 node sdkplan/cli.js dashboard，点击「全部计划」查看汇总和计划卡片。选择卡片或侧栏下拉框切换计划，点击「新建计划」创建独立草案。命令行标识保持稳定。默认计划 default 存为 .sdkplan/中文名称.json，独立计划存为 .sdkplan/plans/中文名称.json。仅统计校验成功的计划，异常文件单独提示。界面显示中文状态，文件与命令仍使用原有状态值。
 
 ~~~sh
 node sdkplan/cli.js plans
@@ -68,13 +69,23 @@ node sdkplan/cli.js validate --plan 搜索优化
 node sdkplan/cli.js dashboard --plan 搜索优化
 ~~~
 
+新建时，面板与 CLI 都会从标题最后一个「·」之后提取汉字和数字，最多 64 字。可在表单中填写中文文件名，或指定 --name 中文文件名。至少包含一个汉字，允许数字、短横线和下划线，省略 .json 后缀。不要使用保留名「计划索引」。标题缺少汉字时请指定中文文件名。同目录重名时拒绝覆盖。修改标题不会移动文件。
+
+旧文件仍按原标识读取。迁移旧工作区后，可用以下命令改名。plans 中的 file 相对于 .sdkplan/。改名保留计划内容、标识和历史，文件及索引应一起提交。请勿在文件管理器中单独改名。
+
+~~~sh
+node sdkplan/cli.js plans
+node sdkplan/cli.js rename --plan 搜索优化 --name 搜索性能优化 --dry-run
+node sdkplan/cli.js rename --plan 搜索优化 --name 搜索性能优化
+~~~
+
 计划标识使用小写字母、数字、中文、短横线或下划线，首位用字母、数字或中文。查询省略 --plan 时指向默认计划。存在命名计划时，update 必须显式指定 --plan 或 --file。浏览器切换不会改变命令行目标。新建只接受本地同源请求，任务编辑继续通过 CLI 或文件完成。
 
 ## 制定、执行与验收
 
 [Core](CORE.md) · [Schema](schema/plan.json) · [模板](templates) · [模拟示例](examples)
 
-init 与 plan 均创建新计划，禁止覆盖。按场景选择 new 新项目、existing 接手、feature 功能、global 全局、fix 缺陷。可选 L1、L2、L3，省略用场景推荐值。默认计划 .sdkplan/plan.json 可在编辑器中修改。将待确认内容替换为真实信息，按需要补充任务、依赖与日期。完成以下命令之间相应的实际工作后再推进状态。
+init 与 plan 均创建新计划，禁止覆盖。按场景选择 new 新项目、existing 接手、feature 功能、global 全局、fix 缺陷。可选 L1、L2、L3，省略用场景推荐值。运行 plans 查看实际路径，可在编辑器中修改计划内容。将待确认内容替换为真实信息，按需要补充任务、依赖与日期。完成以下命令之间相应的实际工作后再推进状态。
 
 ```sh
 node sdkplan/cli.js validate
@@ -103,8 +114,8 @@ node sdkplan/cli.js update T0 "In Progress" --plan default --cascade --reason "�
 
 ```sh
 node sdkplan/cli.js dashboard --file sdkplan/examples/global.json --port 4180
-node sdkplan/cli.js init --example fix --file .sdkplan/plans/practice.json
-node sdkplan/cli.js validate --file .sdkplan/plans/practice.json
+node sdkplan/cli.js init --example fix --plan 演练 --name 缺陷修复演练
+node sdkplan/cli.js validate --file .sdkplan/plans/缺陷修复演练.json
 ```
 
 示例日期、需求、评审与证据均为模拟数据。常规启动会发现全部计划。显式 --file 仅查看指定文件，禁用新建。入口脚本以自身目录定位工具，以其父目录定位业务项目。自定义位置可用 node tools/sdkplan/cli.js doctor --root . --file plans/project.json。--file 相对调用目录解析，只作用于当前命令，--root 指向业务项目根目录，统一控制 CLI、Agent 入口和面板的工作区位置。自定义工具路径时每条命令都应指定 --root。Dashboard 监听计划目录，保存后通过本地事件流推送校验结果，多个页面共享监听。每 15 秒核对文件元数据和本地日期，补偿漏报及跨日延期变化。连接中断清空旧视图并自动重连。总览始终计算全部任务，其余视图支持筛选与详情。甘特图可缩放、横滚和沿依赖跳转。看板仅显示有任务的列，通过 CLI 移动任务。

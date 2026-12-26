@@ -1,4 +1,5 @@
 import { chromium } from 'playwright-core'
+import { register } from '../lib/names.js'
 import { serve } from '../lib/server.js'
 import { draft } from '../lib/engine.js'
 import { once } from 'node:events'
@@ -101,7 +102,15 @@ try {
   await page.click('form .primary')
   await page.getByText('计划标识已使用，请换一个').waitFor()
   await page.click('#cancel')
-  fs.writeFileSync(path.join(dir, 'plans', '搜索.json'), '{')
+  const created = path.join(dir, 'plans', '独立开发计划.json')
+  const original = fs.readFileSync(created)
+  await page.click('#newPlan')
+  await page.fill('[name=title]', '独立开发计划')
+  await page.fill('[name=id]', 'another')
+  await page.click('form .primary')
+  await page.getByText('中文文件名已使用，请换一个').waitFor()
+  await page.click('#cancel')
+  fs.writeFileSync(created, '{')
   await page.waitForSelector('#sync.red')
   assert.equal(await page.innerText('h1'), '恢复同步')
   await page.click('#home')
@@ -110,12 +119,19 @@ try {
   assert.equal(await page.innerText('h1'), '恢复同步')
   console.log('多计划新建、中文看板、汇总、切换、重名保护和错误隔离通过')
   assert.equal(polls, 0)
-  fs.unlinkSync(path.join(dir, 'plans', '搜索.json'))
+  fs.writeFileSync(created, original)
   await page.waitForSelector('#sync:not(.red)')
+  const renamed = register(dir, 'default', '默认计划')
+  await page.click('#home')
+  await page.getByText('.sdkplan/默认计划.json', { exact: true }).waitFor()
+  await page.selectOption('#picker', 'default')
+  p.title = '改名后同步'
+  fs.writeFileSync(renamed, JSON.stringify(p))
+  await page.getByRole('heading', { name: p.title }).waitFor()
   server.closeAllConnections()
   await page.waitForSelector('#sync.red')
   await page.waitForSelector('#sync:not(.red)')
-  assert.equal(await page.innerText('h1'), '恢复同步')
+  assert.equal(await page.innerText('h1'), '改名后同步')
   assert.deepEqual(errors, [])
   console.log('5 views, zoom, detail, search, invalidation and recovery OK')
 } finally {
