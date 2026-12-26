@@ -1,4 +1,5 @@
 /workspace/
+/.sdkplan/
 /node_modules/
 .env*
 *.tmp

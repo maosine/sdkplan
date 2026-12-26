@@ -16,7 +16,35 @@ node sdkplan/cli.js doctor codex
 node sdkplan/cli.js dashboard
 ```
 
-访问 http://127.0.0.1:4173 ，Ctrl+C 停止。已作为子模块引入时用 git submodule update --init sdkplan 代替 clone。首次登记子模块使用 git submodule add https://github.com/maosine/sdkplan.git sdkplan。普通嵌套克隆建议在业务 .git/info/exclude 中加 /sdkplan/，不要把嵌套仓库误暂存。子模块模式由业务仓库记录版本指针。工具仓库已忽略 /workspace/，禁止强制添加业务数据。
+访问 http://127.0.0.1:4173 ，Ctrl+C 停止。已作为子模块引入时用 git submodule update --init sdkplan 代替 clone。首次登记子模块使用 git submodule add https://github.com/maosine/sdkplan.git sdkplan。普通嵌套克隆建议在业务 .git/info/exclude 中加 /sdkplan/，不要把嵌套仓库误暂存。子模块模式由业务仓库记录版本指针。工具仓库不再保存业务计划。
+
+## 业务数据与工具分离
+
+~~~text
+project/
+├── sdkplan/                    工具及规范，可独立升级或重新克隆
+├── .sdkplan/                   本项目的计划数据
+│   ├── .gitignore              建议与计划一起提交
+│   ├── plan.json               默认计划，可选
+│   ├── plans/                  各独立计划
+│   ├── .history/               本地恢复快照，忽略
+│   └── backups/                入口备份与迁移归档，忽略
+└── 业务源码
+~~~
+
+工具不会替你提交或上传计划。团队共享时检查计划和证据是否含敏感内容，在业务仓库提交 .sdkplan/.gitignore 以及需要共享的计划 JSON。新设备拉取业务仓库并安装工具依赖后，直接运行 plans 和 dashboard，无需重新创建计划。仅本地使用时，在业务仓库的 .git/info/exclude 加入 /.sdkplan/。已有项目自定的忽略规则会保留，可用 git status --untracked-files=all 核对。
+
+### 从旧版本升级
+
+先停止旧面板和写入进程，在业务根目录更新工具并安装依赖，再运行以下命令。使用非默认工具目录时加 --root 指定业务根目录。
+
+~~~sh
+node sdkplan/cli.js migrate --dry-run
+node sdkplan/cli.js migrate
+node sdkplan/cli.js plans
+~~~
+
+migrate 从工具内旧 workspace/ 迁出计划、历史和备份。预检失败时先处理锁或冲突，原件会保留。复制并逐字节核对后，旧目录归档至业务项目 .sdkplan/backups/legacy-随机标识，未识别的文件只保留在归档内。重复运行不会覆盖同名不同内容。随后只对已安装的入口运行 adapter update，再用 doctor 核对路径并重启面板和 Agent 会话。手工指定 --file 的外部计划不在自动迁移范围内。
 
 ## 选择入口
 
@@ -30,7 +58,7 @@ node sdkplan/cli.js dashboard
 
 ## 多计划工作区
 
-正常启动 node sdkplan/cli.js dashboard，点击「全部计划」查看汇总和计划卡片。选择卡片或侧栏下拉框切换计划，点击「新建计划」创建独立草案。名称供人阅读，标识用于定位文件，不能重复。默认计划 default 仍用 workspace/plan.json，其余计划用 workspace/plans/标识.json。仅统计校验成功的计划，异常文件单独提示。界面显示中文状态，文件与命令仍使用原有状态值。
+正常启动 node sdkplan/cli.js dashboard，点击「全部计划」查看汇总和计划卡片。选择卡片或侧栏下拉框切换计划，点击「新建计划」创建独立草案。名称供人阅读，标识用于定位文件，不能重复。默认计划 default 仍用 .sdkplan/plan.json，其余计划用 .sdkplan/plans/标识.json。仅统计校验成功的计划，异常文件单独提示。界面显示中文状态，文件与命令仍使用原有状态值。
 
 ~~~sh
 node sdkplan/cli.js plans
@@ -46,7 +74,7 @@ node sdkplan/cli.js dashboard --plan 搜索优化
 
 [Core](CORE.md) · [Schema](schema/plan.json) · [模板](templates) · [模拟示例](examples)
 
-init 与 plan 均创建新计划，禁止覆盖。按场景选择 new 新项目、existing 接手、feature 功能、global 全局、fix 缺陷。可选 L1、L2、L3，省略用场景推荐值。默认计划 sdkplan/workspace/plan.json 可在编辑器中修改。将待确认内容替换为真实信息，按需要补充任务、依赖与日期。完成以下命令之间相应的实际工作后再推进状态。
+init 与 plan 均创建新计划，禁止覆盖。按场景选择 new 新项目、existing 接手、feature 功能、global 全局、fix 缺陷。可选 L1、L2、L3，省略用场景推荐值。默认计划 .sdkplan/plan.json 可在编辑器中修改。将待确认内容替换为真实信息，按需要补充任务、依赖与日期。完成以下命令之间相应的实际工作后再推进状态。
 
 ```sh
 node sdkplan/cli.js validate
@@ -69,21 +97,21 @@ init、plan、update 与入口安装维护支持 --dry-run。返工前先预览�
 node sdkplan/cli.js update T0 "In Progress" --plan default --cascade --reason "输入契约变更" --dry-run
 ~~~
 
-工作区首次成功读取后，在已忽略的 workspace/.history 记录每个计划最近的有效快照及前一版。已登记任务、需求和影响项意外消失，或变更历史被改写时，校验会报错。保留原文件的副本，对比 .history/标识.json 恢复遗漏内容，.json.previous 是再前一版。快照不参与计划汇总。外部 --file 文件不维护该快照，请自行使用版本控制。该保护不替代备份，不能追溯首次读取前的内容。并行工作时对同一份计划串行写入。
+工作区首次成功读取后，在已忽略的 .sdkplan/.history 记录每个计划最近的有效快照及前一版。已登记任务、需求和影响项意外消失，或变更历史被改写时，校验会报错。保留原文件的副本，对比 .sdkplan/.history/标识.json 恢复遗漏内容，.json.previous 是再前一版。快照不参与计划汇总。外部 --file 文件不维护该快照，请自行使用版本控制。该保护不替代备份，不能追溯首次读取前的内容。并行工作时对同一份计划串行写入。
 
 ## 预览和路径
 
 ```sh
 node sdkplan/cli.js dashboard --file sdkplan/examples/global.json --port 4180
-node sdkplan/cli.js init --example fix --file sdkplan/workspace/practice.json
-node sdkplan/cli.js validate --file sdkplan/workspace/practice.json
+node sdkplan/cli.js init --example fix --file .sdkplan/plans/practice.json
+node sdkplan/cli.js validate --file .sdkplan/plans/practice.json
 ```
 
-示例日期、需求、评审与证据均为模拟数据。常规启动会发现全部计划。显式 --file 仅查看指定文件，禁用新建。入口脚本以自身目录定位工具，以其父目录定位业务项目。自定义位置可用 node tools/sdkplan/cli.js doctor --root . --file plans/project.json。--file 相对调用目录解析，只作用于当前命令，入口默认仍指向 workspace。Dashboard 监听计划目录，保存后通过本地事件流推送校验结果，多个页面共享监听。每 15 秒核对文件元数据和本地日期，补偿漏报及跨日延期变化。连接中断清空旧视图并自动重连。总览始终计算全部任务，其余视图支持筛选与详情。甘特图可缩放、横滚和沿依赖跳转。看板仅显示有任务的列，通过 CLI 移动任务。
+示例日期、需求、评审与证据均为模拟数据。常规启动会发现全部计划。显式 --file 仅查看指定文件，禁用新建。入口脚本以自身目录定位工具，以其父目录定位业务项目。自定义位置可用 node tools/sdkplan/cli.js doctor --root . --file plans/project.json。--file 相对调用目录解析，只作用于当前命令，--root 指向业务项目根目录，统一控制 CLI、Agent 入口和面板的工作区位置。自定义工具路径时每条命令都应指定 --root。Dashboard 监听计划目录，保存后通过本地事件流推送校验结果，多个页面共享监听。每 15 秒核对文件元数据和本地日期，补偿漏报及跨日延期变化。连接中断清空旧视图并自动重连。总览始终计算全部任务，其余视图支持筛选与详情。甘特图可缩放、横滚和沿依赖跳转。看板仅显示有任务的列，通过 CLI 移动任务。
 
 ## 更新、诊断和卸载
 
-先备份 workspace 和个人配置。普通克隆执行 git -C sdkplan pull --ff-only，跟踪 main 的子模块可执行 git submodule update --remote sdkplan 并检查业务仓库指针。重新运行 npm --prefix sdkplan ci --omit=dev，再按实际安装的名称执行：
+先备份业务项目的 .sdkplan/ 和个人配置。普通克隆执行 git -C sdkplan pull --ff-only，跟踪 main 的子模块可执行 git submodule update --remote sdkplan 并检查业务仓库指针。重新运行 npm --prefix sdkplan ci --omit=dev，再按实际安装的名称执行：
 
 ```sh
 node sdkplan/cli.js adapter update codex --dry-run
@@ -93,7 +121,7 @@ node sdkplan/cli.js adapter remove codex --dry-run
 node sdkplan/cli.js adapter remove codex
 ```
 
-update 可补装缺失入口。doctor 也检查计划，未初始化会报缺失。卸载只删除受管块，保留用户内容与计划。全部移除后将 workspace 安全迁出并复核，再移走普通克隆目录。子模块确认无本地改动和未备份文件后在父仓库执行 git submodule deinit sdkplan 和 git rm sdkplan，审查变更再提交。不要在共享项目擅自删除团队依赖。
+update 可补装缺失入口。doctor 也检查计划，未初始化会报缺失。卸载只删除受管块，保留用户内容与计划。卸载工具前备份并保留业务根目录 .sdkplan/，可单独移走普通克隆目录。子模块确认无本地改动和未备份文件后在父仓库执行 git submodule deinit sdkplan 和 git rm sdkplan，审查变更再提交。不要在共享项目擅自删除团队依赖。
 
 ## 开发与验证
 

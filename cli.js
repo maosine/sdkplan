@@ -2,8 +2,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { draft, kit, report, change, validate } from './lib/engine.js'
-import { catalog, planFile, checkedRead, managedPlan, workspace } from './lib/workspace.js'
+import { catalog, planFile, checkedRead, managedPlan } from './lib/workspace.js'
 import { checkpoint } from './lib/history.js'
+import { legacy, hasLegacy, ensureWorkspace } from './lib/storage.js'
+import { migrate } from './lib/migrate.js'
 import { adapt, targets } from './lib/adapter.js'
 const args = [],
   opt = {}
@@ -26,7 +28,17 @@ try {
   if (opt.plan !== undefined && opt.file !== undefined) throw Error('--plan 与 --file 不可同时使用')
   const [cmd, a, b] = args,
     root = path.resolve(opt.root || path.dirname(kit)),
-    file = path.resolve(opt.file || planFile(opt.plan))
+    workspace = path.join(root, '.sdkplan')
+  if (cmd === 'migrate') {
+    if (opt.file || opt.plan) throw Error('迁移面向整个工作区，不能指定单份计划')
+    console.log(JSON.stringify(migrate(legacy, workspace, opt.dry), null, 2))
+    process.exit(0)
+  }
+  if (!opt.file && cmd !== 'help' && cmd && root === path.dirname(kit) && hasLegacy())
+    throw Error('检测到旧工作区，请停止旧面板后执行 migrate --dry-run 和 migrate')
+  const file = path.resolve(opt.file || planFile(opt.plan, workspace))
+  if ((cmd === 'update' || cmd === 'plan' || cmd === 'init') && file.startsWith(legacy + path.sep))
+    throw Error('请使用业务项目 .sdkplan 目录，不要写入旧工具工作区')
   if (opt.dry && !['adapter', 'init', 'plan', 'update'].includes(cmd)) throw Error('该命令不支持 --dry-run')
   if (opt.cascade && (cmd !== 'update' || b !== 'In Progress')) throw Error('--cascade 仅用于任务返工')
   if (cmd === 'doctor' && a && !Object.hasOwn(targets, a)) throw Error('未知入口 ' + a)
@@ -37,11 +49,12 @@ try {
   const out = (x) => console.log(typeof x === 'string' ? x : JSON.stringify(x, null, 2))
   const read = () => checkedRead(file, workspace, !opt.dry)
   function write(p, create, original) {
-    const id = managedPlan(file)
+    const id = managedPlan(file, workspace)
     if (create && fs.existsSync(file)) throw Error('计划已存在，禁止覆盖')
     if (id) checkpoint(workspace, id, p, false)
     else validate(p)
     if (opt.dry) return out({ preview: true, file, plan: p })
+    if (id) ensureWorkspace(workspace)
     fs.mkdirSync(path.dirname(file), { recursive: true })
     const data = JSON.stringify(p, null, 2) + '\n'
     if (create) fs.writeFileSync(file, data, { flag: 'wx' })
@@ -60,7 +73,7 @@ try {
   }
   switch (cmd) {
     case 'plans': {
-      const plans = catalog()
+      const plans = catalog(workspace)
       out(
         plans.map(({ id, error, plan, metrics }) =>
           error
@@ -129,10 +142,10 @@ try {
         process.exitCode = 1
       }
       if (!opt.file && !opt.plan) {
-        const plans = catalog()
+        const plans = catalog(workspace)
         if (!plans.length) throw Error('工作区没有计划，请先创建计划')
         for (const x of plans) {
-          if (!x.error && fs.existsSync(planFile(x.id) + '.lock')) {
+          if (!x.error && fs.existsSync(planFile(x.id, workspace) + '.lock')) {
             out(x.id + ' 检测到写锁')
             process.exitCode = 1
           }
@@ -144,12 +157,12 @@ try {
     }
     case 'dashboard': {
       const { serve } = await import('./lib/server.js')
-      serve(read, Number(opt.port ?? 4173), { all: !opt.file, initial: opt.plan, file })
+      serve(read, Number(opt.port ?? 4173), { all: !opt.file, initial: opt.plan, file, root: workspace })
       break
     }
     default:
       out(
-        'node sdkplan/cli.js [--plan 标识] plans|init|plan [new|existing|feature|global|fix] [L1|L2|L3] | validate | status | next | update ID STATUS [--cascade] [--reason TEXT] [--evidence TEXT] | adapter install|update|remove claude|codex|deepseek [--dry-run] | doctor | dashboard [--port N] [--root DIR] [--file FILE]',
+        'node sdkplan/cli.js [--plan 标识] migrate|plans|init|plan [new|existing|feature|global|fix] [L1|L2|L3] | validate | status | next | update ID STATUS [--cascade] [--reason TEXT] [--evidence TEXT] | adapter install|update|remove claude|codex|deepseek [--dry-run] | doctor | dashboard [--port N] [--root DIR] [--file FILE]',
       )
       if (cmd && cmd !== 'help') process.exitCode = 1
   }

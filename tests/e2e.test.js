@@ -55,5 +55,5 @@ test('three adapters, shared CLI plan and no overwrite', (t) => {
     ok('adapter', 'remove', agent)
   }
   assert.equal(JSON.parse(ok('status')).passed, true)
-  assert.deepEqual(fs.readdirSync(cwd), ['shared.json'])
+  assert.deepEqual(fs.readdirSync(cwd).sort(), ['.sdkplan', 'shared.json'])
 })
