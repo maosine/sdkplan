@@ -494,12 +494,14 @@ function refreshTime() {
   if (!p) {
     for (const el of document.querySelectorAll('[data-plan-clock]')) {
       const x = data.plans[Number(el.dataset.planClock)]
-      if (x?.plan) el.textContent = delayText({ ...x.metrics, timing: timing(x.plan) })
+      if (x?.metrics?.timing.ticking) el.textContent = delayText({ ...x.metrics, timing: timing(x.plan) })
     }
     return
   }
+  if (!r.timing.ticking) return
   const c = (r.timing = timing(p))
-  if ($('.time-panel')) $('.time-panel').innerHTML = timePanel(c)
+  const panel = $('.time-panel')
+  if (panel && panel.innerHTML !== timePanel(c)) panel.innerHTML = timePanel(c)
   if ($('#delays')) $('#delays').textContent = delayText(r)
   for (const el of document.querySelectorAll('[data-clock]')) {
     const x = c.byId[el.dataset.clock]

@@ -107,3 +107,17 @@ test('历史样本仅在相同场景、深度和阶段达到三条时校准', (t
   assert.equal(calibrate(draft('fix', 'L1'), root).tasks[0].estimateSource, 'template')
   assert.equal(fs.existsSync(path.join(root, '.history')), false)
 })
+
+test('计时使用结构化事件，仍兼容旧版变更记录，拒绝时间倒序', () => {
+  const p = ready()
+  assert.equal(report(p).timing.projectedEnd, null)
+  tick(p, 'T0', 'In Progress', 10)
+  tick(p, 'T0', 'Completed', 40)
+  const legacy = structuredClone(p)
+  for (const h of legacy.history) delete h.transition
+  assert.equal(report(legacy).timing.activeSeconds, 30)
+  p.history[0].impact = '开始执行'
+  assert.equal(report(p).timing.activeSeconds, 30)
+  p.history[1].at = at(9)
+  assert.throws(() => validate(p), /时间倒序/)
+})

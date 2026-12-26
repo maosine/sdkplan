@@ -34,6 +34,7 @@ try {
   await page.click('[data-page="0"]')
   const live = JSON.parse(fs.readFileSync('examples/fix.json'))
   Object.assign(live.tasks[0], {
+    estimateMinutes: 10,
     status: 'Verified',
     actualStart: '2026-01-01',
     actualEnd: '2026-01-01',
@@ -42,7 +43,7 @@ try {
   const running = structuredClone(live)
   const now = Date.now()
   running.scheduleStart = new Date(now - 620000).toISOString()
-  Object.assign(running.tasks[0], { estimateMinutes: 10, status: 'In Progress' })
+  running.tasks[0].status = 'In Progress'
   delete running.tasks[0].actualEnd
   running.tasks[0].evidence = []
   running.history.push({ at: running.scheduleStart, impact: 'T0 Ready → In Progress', reason: '计时测试' })

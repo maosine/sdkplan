@@ -3,9 +3,9 @@ export function span(s) {
   if (s < 60) return s + '秒'
   const h = Math.floor(s / 3600),
     m = Math.floor(s / 60) % 60
-  return (h ? h + '小时' : '') + (m ? m + '分' : '') + (s % 60 ? (s % 60) + '秒' : '')
+  return (h ? h + '小时' : '') + (m ? m + (s % 60 ? '分' : '分钟') : '') + (s % 60 ? (s % 60) + '秒' : '')
 }
-export const stamp = (iso) => (iso ? new Date(iso).toLocaleString('zh-CN', { hour12: false }) : '—')
+export const stamp = (iso) => (iso != null ? new Date(iso).toLocaleString('zh-CN', { hour12: false }) : '—')
 export function delayText(metrics) {
   const c = metrics.timing
   const delay =
@@ -14,13 +14,19 @@ export function delayText(metrics) {
         ? '估时不全'
         : c.deadline
           ? '缺少完成时间'
-          : '首次开工后排期'
+          : c.autoStart
+            ? '首次开工后排期'
+            : '未设置起点'
       : c.delaySeconds
         ? '计划延期 ' + span(c.delaySeconds)
         : '计划未延期'
   return (
-    c.overtime.length +
-    ' 项超时 · ' +
+    (c.missing || c.unknownActual
+      ? c.overtime.length
+        ? '至少 ' + c.overtime.length + ' 项超时'
+        : '超时数据不全'
+      : c.overtime.length + ' 项超时') +
+    ' · ' +
     delay +
     (metrics.late.length ? ' · ' + metrics.late.length + ' 项超过日期期限' : '')
   )
@@ -34,9 +40,22 @@ export function timePanel(c) {
     ],
     ['预计剩余执行', c.remainingSeconds == null ? '待评估' : span(c.remainingSeconds)],
     ['暂停累计', span(c.pausedSeconds)],
-    ['任务超时合计', span(c.overtimeSeconds)],
+    [
+      '任务超时合计',
+      c.missing || c.unknownActual
+        ? c.overtimeSeconds
+          ? '至少 ' + span(c.overtimeSeconds)
+          : '未知'
+        : span(c.overtimeSeconds),
+    ],
   ]
-  const note = c.missing ? c.missing + ' 项未估时' : c.deadline ? '计划完成 ' + stamp(c.deadline) : '首次开工时确定排期'
+  const note = c.missing
+    ? c.missing + ' 项未估时'
+    : c.deadline
+      ? '计划完成 ' + stamp(c.deadline)
+      : c.autoStart
+        ? '首次开工时确定排期'
+        : '未设置分钟排期'
   return (
     '<div class="clock-grid">' +
     items.map(([k, v]) => '<div><span>' + k + '</span><b>' + v + '</b></div>').join('') +

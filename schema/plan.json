@@ -193,6 +193,20 @@
             "items": { "type": "string", "pattern": "\\S" },
             "minItems": 0,
             "uniqueItems": true
+          },
+          "transition": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "from", "to"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$" },
+              "from": {
+                "enum": ["Backlog", "Ready", "In Progress", "Blocked", "Completed", "Verified", "Deferred", "Cancelled"]
+              },
+              "to": {
+                "enum": ["Backlog", "Ready", "In Progress", "Blocked", "Completed", "Verified", "Deferred", "Cancelled"]
+              }
+            }
           }
         }
       },
