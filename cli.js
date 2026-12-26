@@ -97,7 +97,7 @@ try {
     }
     case 'dashboard': {
       const { serve } = await import('./lib/server.js')
-      serve(read, Number(opt.port ?? 4173), { all: !opt.file, initial: opt.plan })
+      serve(read, Number(opt.port ?? 4173), { all: !opt.file, initial: opt.plan, file })
       break
     }
     default:

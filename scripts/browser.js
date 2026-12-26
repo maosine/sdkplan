@@ -20,8 +20,35 @@ try {
   page.setDefaultTimeout(8000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
+  let polls = 0
+  page.on('request', (req) => {
+    if (req.url().endsWith('/plans') && req.method() === 'GET') polls++
+  })
   await page.goto('http://127.0.0.1:' + server.address().port)
   await page.waitForSelector('.stat')
+  const live = JSON.parse(fs.readFileSync('examples/fix.json'))
+  Object.assign(live.tasks[0], {
+    status: 'Verified',
+    actualStart: '2026-01-01',
+    actualEnd: '2026-01-01',
+    evidence: ['模拟通过'],
+  })
+  const start = Date.now()
+  fs.writeFileSync(file, JSON.stringify(live))
+  await page.waitForFunction(() => document.querySelector('.stat strong')?.textContent === '100%')
+  console.log('写入至浏览器确认更新', Date.now() - start, 'ms')
+  assert.deepEqual(await page.locator('.stat strong').allTextContents(), ['100%', '100%', '100%', '0 阻塞'])
+  assert.match(await page.innerText('.split'), /1 \/ 1 已验收/)
+  assert.match(await page.innerText('.split'), /已通过/)
+  assert.equal(await page.locator('.row[data-id]').count(), 0)
+  live.requirements.push({ id: 'R9', title: '补充需求', source: '模拟' })
+  Object.assign(live.tasks[0], { status: 'Blocked', blocker: '待核查' })
+  delete live.tasks[0].actualEnd
+  fs.writeFileSync(file, JSON.stringify(live))
+  await page.waitForFunction(() => document.querySelector('.stat strong')?.textContent === '0%')
+  assert.deepEqual(await page.locator('.stat strong').allTextContents(), ['0%', '0%', '50%', '1 阻塞'])
+  fs.writeFileSync(file, JSON.stringify(p))
+  await page.getByRole('heading', { name: p.title }).waitFor()
   for (const i of [1, 2, 3, 4]) {
     await page.click('[data-page="' + i + '"]')
     if (i === 1) {
@@ -71,6 +98,13 @@ try {
   await page.click('.plan')
   assert.equal(await page.innerText('h1'), '恢复同步')
   console.log('多计划新建、中文看板、汇总、切换、重名保护和错误隔离通过')
+  assert.equal(polls, 0)
+  fs.unlinkSync(path.join(dir, 'plans', '搜索.json'))
+  await page.waitForSelector('#sync:not(.red)')
+  server.closeAllConnections()
+  await page.waitForSelector('#sync.red')
+  await page.waitForSelector('#sync:not(.red)')
+  assert.equal(await page.innerText('h1'), '恢复同步')
   assert.deepEqual(errors, [])
   console.log('5 views, zoom, detail, search, invalidation and recovery OK')
 } finally {

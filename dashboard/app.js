@@ -355,7 +355,7 @@ function choose(id, reset = true) {
   $('#sync').textContent =
     failed || missing
       ? '数据未同步 · ' + (current?.error || (missing ? '计划已移除' : failed + ' 份计划异常'))
-      : '● 已同步 · ' + new Date().toLocaleTimeString('zh-CN')
+      : '● 实时同步 · ' + syncedAt
 }
 $('#picker').onchange = (e) => choose(e.target.value)
 $('form').onsubmit = async (e) => {
@@ -381,22 +381,22 @@ $('form').onsubmit = async (e) => {
     cache = null
     page = 0
     $('#status').value = $('input').value = ''
-    await refresh()
+    if (data.plans.some((x) => x.id === active)) choose(active)
   } catch {
     $('form .red').textContent = '无法创建，请检查服务连接'
   } finally {
     submit.disabled = false
   }
 }
-let request = 0
-async function refresh() {
-  const seq = ++request
+let syncedAt = ''
+const stream = new EventSource('/events')
+stream.onmessage = (event) => {
   try {
-    const res = await fetch('/plans', { signal: AbortSignal.timeout(4000) }),
-      raw = await res.text()
-    if (seq !== request || raw === cache) return
-    if (!res.ok) throw Error()
+    const raw = event.data
+    if (raw === cache) return
     data = JSON.parse(raw)
+    if (data.error) throw Error()
+    syncedAt = new Date().toLocaleTimeString('zh-CN')
     $('#switcher').hidden = !data.all
     $('#picker').innerHTML =
       '<option value="">全部计划</option>' +
@@ -421,18 +421,16 @@ async function refresh() {
     first = false
     cache = raw
   } catch {
-    if (seq !== request) return
-    p = cache = null
-    $('#detail').close()
-    $('#switcher').hidden = $('nav').hidden = true
-    $('#filters').style.display = 'none'
-    $('article').textContent = $('#view').textContent = $('h1').textContent = $('#goal').textContent = ''
-    $('#sync').className = 'red'
-    $('#sync').textContent = '数据未同步 · 请检查本地服务和计划目录'
+    offline('请检查本地服务和计划目录')
   }
 }
-async function poll() {
-  await refresh()
-  setTimeout(poll, 1200)
+stream.onerror = () => offline('连接中断，正在自动重连')
+function offline(message) {
+  p = cache = null
+  $('#detail').close()
+  $('#switcher').hidden = $('nav').hidden = true
+  $('#filters').style.display = 'none'
+  $('article').textContent = $('#view').textContent = $('h1').textContent = $('#goal').textContent = ''
+  $('#sync').className = 'red'
+  $('#sync').textContent = '数据未同步 · ' + message
 }
-poll()

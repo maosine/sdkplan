@@ -66,7 +66,7 @@ node sdkplan/cli.js init --example fix --file sdkplan/workspace/practice.json
 node sdkplan/cli.js validate --file sdkplan/workspace/practice.json
 ```
 
-示例日期、需求、评审与证据均为模拟数据。常规启动会发现全部计划。显式 --file 仅查看指定文件，禁用新建。入口脚本以自身目录定位工具，以其父目录定位业务项目。自定义位置可用 node tools/sdkplan/cli.js doctor --root . --file plans/project.json。--file 相对调用目录解析，只作用于当前命令，入口默认仍指向 workspace。Dashboard 每 1.2 秒重新校验，失败清空视图。总览始终计算全部任务，其余视图支持筛选与详情。甘特图可缩放、横滚和沿依赖跳转。看板仅显示有任务的列，通过 CLI 移动任务。
+示例日期、需求、评审与证据均为模拟数据。常规启动会发现全部计划。显式 --file 仅查看指定文件，禁用新建。入口脚本以自身目录定位工具，以其父目录定位业务项目。自定义位置可用 node tools/sdkplan/cli.js doctor --root . --file plans/project.json。--file 相对调用目录解析，只作用于当前命令，入口默认仍指向 workspace。Dashboard 监听计划目录，保存后通过本地事件流推送校验结果，多个页面共享监听。每 15 秒核对文件元数据和本地日期，补偿漏报及跨日延期变化。连接中断清空旧视图并自动重连。总览始终计算全部任务，其余视图支持筛选与详情。甘特图可缩放、横滚和沿依赖跳转。看板仅显示有任务的列，通过 CLI 移动任务。
 
 ## 更新、诊断和卸载
 

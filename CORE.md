@@ -6,7 +6,7 @@
 
 小缺陷或单点调整 L1 合并复现、修复和回归。独立功能或接手模块 L2 先确认基线、接口及异常路径再交付。新项目、大版本、架构或全局整改 L3 分开调研、实施和发布，记录风险对策和回退条件。场景模板与深度可组合。远期先留 Backlog，进入近期时拆到一个负责人、可复现测试和明确通过标准。估算用 hours 和 uncertainty，未知留空，不猜日期或根因。
 
-执行前 validate 和 next，依赖全部 Verified 且确认可执行才 Ready → In Progress。遇阻写 blocker 转 Blocked，解除后回 Ready 或继续。实现完成记 Completed，逐条运行 tests 对照 acceptance，把命令、结果和可追溯产物写入 evidence 才转 Verified。验收失败回 In Progress。Deferred 暂缓可回 Backlog，Cancelled 终止，均说明原因。完整允许边见 lib/engine.js 的 transitions。禁止删除、隐藏未完成项或回写虚假通过。所有重要调整追加 history，注明时间、原因和影响。每次变更重读文件，优先 update，结构调整串行编辑后 validate，禁止另建状态副本。
+开始、阻塞、恢复、交付和验收时立即写回对应计划并核对结果，不要等到会话结束集中补录。测试失败须同步原因与后续动作。执行前 validate 和 next，依赖全部 Verified 且确认可执行才 Ready → In Progress。遇阻写 blocker 转 Blocked，解除后回 Ready 或继续。实现完成记 Completed，逐条运行 tests 对照 acceptance，把命令、结果和可追溯产物写入 evidence 才转 Verified。验收失败回 In Progress。Deferred 暂缓可回 Backlog，Cancelled 终止，均说明原因。完整允许边见 lib/engine.js 的 transitions。禁止删除、隐藏未完成项或回写虚假通过。所有重要调整追加 history，注明时间、原因和影响。每次变更重读文件，优先 update，结构调整串行编辑后 validate，禁止另建状态副本。
 
 计划 start/end 成对，实际 actualStart/actualEnd 单独记录，按项目本地自然日含首尾，前置结束日可交接。里程碑列出必须验收的任务，可给 due。全局整改先搜索路由、模块、共享组件、配置和测试建立 inventory，每项留路径，未知继续查，不适用留依据，整改后复扫。调查覆盖率为非未知占全部，符合率为符合占非豁免。所有任务 Verified 且无未知或不符合才能宣称全部通过。
 
