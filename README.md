@@ -1,6 +1,8 @@
 # SDKPLAN 1.0
 
-本地软件计划规范、CLI 和实时 Dashboard。Node.js 22+、npm、Git。无需数据库、云服务或 MCP。默认用中文编写计划，状态名固定为英文。
+面向各类软件项目的开发计划制定、执行与验收规范。可直接阅读 [通用规范](CORE.md)，也可以使用随附的本地 CLI 和实时工作台。业务项目不必采用 Node.js。运行工具需要 Node.js 22+、npm 和 Git，无需数据库、云服务或 MCP。
+
+每个项目独立安装，项目自己的目标、术语、构建命令、环境限制和人员分工只写入对应计划与项目约定。示例仅用于演练。
 
 ## 从业务项目根目录开始
 
@@ -38,7 +40,7 @@ node sdkplan/cli.js validate --plan 搜索优化
 node sdkplan/cli.js dashboard --plan 搜索优化
 ~~~
 
-计划标识使用小写字母、数字、中文、短横线或下划线，首位用字母、数字或中文。省略 --plan 时，任务命令继续指向默认计划。浏览器切换不会改变命令行目标。新建只接受本地同源请求，任务编辑继续通过 CLI 或文件完成。
+计划标识使用小写字母、数字、中文、短横线或下划线，首位用字母、数字或中文。查询省略 --plan 时指向默认计划。存在命名计划时，update 必须显式指定 --plan 或 --file。浏览器切换不会改变命令行目标。新建只接受本地同源请求，任务编辑继续通过 CLI 或文件完成。
 
 ## 制定、执行与验收
 
@@ -50,13 +52,24 @@ init 与 plan 均创建新计划，禁止覆盖。按场景选择 new 新项目�
 node sdkplan/cli.js validate
 node sdkplan/cli.js status
 node sdkplan/cli.js next
-node sdkplan/cli.js update T0 Ready
-node sdkplan/cli.js update T0 "In Progress"
-node sdkplan/cli.js update T0 Completed
-node sdkplan/cli.js update T0 Verified --evidence "$TEST_RESULT"
+node sdkplan/cli.js update T0 Ready --plan default --dry-run
+node sdkplan/cli.js update T0 Ready --plan default
+node sdkplan/cli.js update T0 "In Progress" --plan default
+node sdkplan/cli.js update T0 Completed --plan default
+node sdkplan/cli.js update T0 Verified --plan default --evidence "$TEST_RESULT"
 ```
 
-TEST_RESULT 应包含真实命令、通过结果及产物路径。阻塞示例为 node sdkplan/cli.js update T0 Blocked --reason "等待接口契约"。跨阶段返工先处理依赖它的任务，必要时整体调整 JSON 并记录 history。CLI 校验字段与引用，不能证明证据真实性，需人工复核。
+TEST_RESULT 应包含真实命令、通过结果及产物路径。阻塞示例为 node sdkplan/cli.js update T0 Blocked --plan default --reason "等待接口契约"。CLI 校验字段与引用，不能证明证据真实性，需人工复核。
+
+## 返工与历史保护
+
+init、plan、update 与入口安装维护支持 --dry-run。返工前先预览，确认影响后去掉 --dry-run 执行。原有验收记录会进入 history。尚未开始的下游任务退回待办，正在执行或已交付的下游任务变为阻塞，需复核后恢复。取消前先处理下游依赖。
+
+~~~sh
+node sdkplan/cli.js update T0 "In Progress" --plan default --cascade --reason "输入契约变更" --dry-run
+~~~
+
+工作区首次成功读取后，在已忽略的 workspace/.history 记录每个计划最近的有效快照及前一版。已登记任务、需求和影响项意外消失，或变更历史被改写时，校验会报错。保留原文件的副本，对比 .history/标识.json 恢复遗漏内容，.json.previous 是再前一版。快照不参与计划汇总。外部 --file 文件不维护该快照，请自行使用版本控制。该保护不替代备份，不能追溯首次读取前的内容。并行工作时对同一份计划串行写入。
 
 ## 预览和路径
 

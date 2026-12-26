@@ -8,8 +8,8 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdk-browser-')),
   file = path.join(dir, 'plan.json')
-const p = draft()
-Object.assign(p.tasks[0], { start: '2026-01-01', end: '2026-01-10' })
+const p = draft('feature', 'L1')
+
 fs.writeFileSync(file, JSON.stringify(p))
 const server = serve(() => JSON.parse(fs.readFileSync(file)), 0, { all: true, root: dir })
 await once(server, 'listening')
@@ -26,6 +26,7 @@ try {
   })
   await page.goto('http://127.0.0.1:' + server.address().port)
   await page.waitForSelector('.stat')
+  assert.match(await page.innerText('.stat:last-child'), /未排期/)
   const live = JSON.parse(fs.readFileSync('examples/fix.json'))
   Object.assign(live.tasks[0], {
     status: 'Verified',
@@ -47,6 +48,9 @@ try {
   fs.writeFileSync(file, JSON.stringify(live))
   await page.waitForFunction(() => document.querySelector('.stat strong')?.textContent === '0%')
   assert.deepEqual(await page.locator('.stat strong').allTextContents(), ['0%', '0%', '50%', '1 阻塞'])
+  Object.assign(p.tasks[0], { start: '2026-01-01', end: '2026-01-10' })
+  p.requirements.push(live.requirements[1])
+  p.tasks.push({ ...p.tasks[0], id: 'T1', title: '第二项', requirements: ['R9'] })
   fs.writeFileSync(file, JSON.stringify(p))
   await page.getByRole('heading', { name: p.title }).waitFor()
   for (const i of [1, 2, 3, 4]) {
@@ -72,6 +76,13 @@ try {
   p.title = '恢复同步'
   fs.writeFileSync(file, JSON.stringify(p))
   await page.getByRole('heading', { name: '恢复同步' }).waitFor()
+  const reduced = structuredClone(p)
+  reduced.tasks.pop()
+  fs.writeFileSync(file, JSON.stringify(reduced))
+  await page.waitForSelector('#sync.red')
+  assert.match(await page.innerText('#sync'), /不能移除/)
+  fs.writeFileSync(file, JSON.stringify(p))
+  await page.waitForSelector('#sync:not(.red)')
   await page.click('#newPlan')
   await page.fill('[name=title]', '独立开发计划')
   await page.fill('[name=id]', '搜索')

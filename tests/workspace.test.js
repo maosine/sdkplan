@@ -14,7 +14,7 @@ function temporary(t) {
 test('independent plans, duplicate protection and isolated errors', (t) => {
   const root = temporary(t)
   for (const id of ['default', '搜索', 'export']) createPlan({ id, title: '计划' + id }, root)
-  assert.throws(() => createPlan({ id: '搜索', title: '覆盖' }, root), /EEXIST/)
+  assert.throws(() => createPlan({ id: '搜索', title: '覆盖' }, root), { code: 'EEXIST' })
   assert.equal(catalog(root).length, 3)
   fs.writeFileSync(planFile('export', root), '{')
   const plans = catalog(root)

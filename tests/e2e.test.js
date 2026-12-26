@@ -29,10 +29,14 @@ test('three adapters, shared CLI plan and no overwrite', (t) => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'sdk cli-'))
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }))
   const run = (...args) =>
-    spawnSync(process.execPath, [path.join(kit, 'cli.js'), ...args, '--root', cwd, '--file', 'shared.json'], {
-      cwd,
-      encoding: 'utf8',
-    })
+    spawnSync(
+      process.execPath,
+      [path.join(kit, 'cli.js'), ...args, '--root', cwd, ...(args[0] === 'adapter' ? [] : ['--file', 'shared.json'])],
+      {
+        cwd,
+        encoding: 'utf8',
+      },
+    )
   const ok = (...a) => {
     const r = run(...a)
     assert.equal(r.status, 0, r.stderr)
@@ -47,7 +51,7 @@ test('three adapters, shared CLI plan and no overwrite', (t) => {
   ]) {
     ok('adapter', 'install', agent)
     ok('doctor', agent)
-    ok('update', 'T0', status, '--evidence', '模拟回归通过')
+    ok('update', 'T0', status, ...(status === 'Verified' ? ['--evidence', '模拟回归通过'] : []))
     ok('adapter', 'remove', agent)
   }
   assert.equal(JSON.parse(ok('status')).passed, true)

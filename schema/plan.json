@@ -185,7 +185,13 @@
         "properties": {
           "at": { "type": "string", "format": "date-time" },
           "reason": { "type": "string", "pattern": "\\S" },
-          "impact": { "type": "string", "pattern": "\\S" }
+          "impact": { "type": "string", "pattern": "\\S" },
+          "evidence": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "\\S" },
+            "minItems": 0,
+            "uniqueItems": true
+          }
         }
       },
       "minItems": 0,

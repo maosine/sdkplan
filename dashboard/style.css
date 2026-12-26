@@ -437,3 +437,24 @@ form p {
     display: none;
   }
 }
+details.panel,
+.scroll + h2 {
+  margin-top: 16px;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+details .line,
+details p {
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+details .line {
+  gap: 16px;
+  align-items: flex-start;
+}
+.verdict {
+  font-weight: 600;
+}

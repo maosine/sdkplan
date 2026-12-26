@@ -1,10 +1,10 @@
 # 1.0.0 发布说明 · 2026-12-26
 
-最低运行环境 Node 22，随仓库交付，无需编译部署。首次采用 v1 数据格式，无旧格式迁移。默认只读 Dashboard，无在线账户系统。真实模型推理与独立 dsh 自动发现均未验证。
+最低运行环境 Node 22，随仓库交付，无需编译部署。首次采用 v1 数据格式，无旧格式迁移。本地 Dashboard 支持新建草案和查看计划，无在线账户系统。真实模型推理与独立 dsh 自动发现均未验证。
 
 ## 实施与验收记录
 
-0. git ls-files、git log、git fsck 检查 c4c9f2e 基线，仅任务书和 README。Node 22.24.0，npm 10.9.9。git submodule status 确认与 sdkrules 并列。
+0. git ls-files、git log、git fsck 检查 c4c9f2e 基线，仅任务书和 README。Node 22.24.0，npm 10.9.9。git submodule status 确认独立子模块可用。
 1. 人工对照官方项目指令路径、DeepSeek 两种协议和独立仓库预览声明，结果见研究记录及各接入指南。codex --version 返回 0.180.0-alpha.5.1，未发现 claude 和 dsh 命令。
 2. JSON.parse 检查八份模板，Ajv 编译 Draft 7 成功。git check-ignore 验证 workspace/plan.json。
 3. node --test tests/adapter.test.js 三类入口通过，覆盖 dry-run、UTF-8 BOM、CRLF、备份、幂等、移除和修改保护。

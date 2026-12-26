@@ -51,15 +51,45 @@ const table = (ts) =>
     )
     .join('') +
   '</div>'
+function delayText(metrics) {
+  if (!metrics.scheduled) return metrics.unscheduled ? '未排期，无法判断延期' : '无适用任务'
+  return metrics.late.length + ' 项延期' + (metrics.unscheduled ? ' · ' + metrics.unscheduled + ' 项未排期' : '')
+}
 function overview() {
+  const index = new Map(p.tasks.map((t) => [t.id, t]))
+  const next = r.next.map((x) => index.get(x.id))
+  const backlog = r.backlog.map((x) => index.get(x.id))
+  const pending = p.tasks.filter((t) => t.status === 'Blocked')
+  const history = p.history
+    .slice()
+    .reverse()
+    .map(
+      (x) =>
+        '<p>' +
+        esc(new Date(x.at).toLocaleString('zh-CN')) +
+        ' · ' +
+        esc(
+          x.impact.replace(
+            /In Progress|Backlog|Ready|Blocked|Completed|Verified|Deferred|Cancelled/g,
+            (s) => labels[s],
+          ),
+        ) +
+        '<br>' +
+        esc(x.reason) +
+        (x.evidence ? '<br>证据：' + esc(x.evidence.join(' · ')) : '') +
+        '</p>',
+    )
+    .join('')
   const stats = [
     ['任务完成', r.completion + '%', r.completed + ' / ' + r.total + ' 项交付'],
     ['验收通过', r.acceptance + '%', r.verified + ' 项已验证'],
-    ['需求覆盖', r.coverage + '%', p.requirements.length + ' 项需求'],
-    ['风险任务', r.blocked + ' 阻塞', r.late.length + ' 延期 · ' + r.waiting + ' 等待依赖'],
+    ['需求关联', r.coverage + '%', p.requirements.length + ' 项需求 · 已有验收任务 ' + r.verifiedCoverage + '%'],
+    ['风险任务', r.blocked + ' 阻塞', delayText(r) + ' · ' + r.waiting + ' 等待依赖'],
   ]
   return (
-    '<div class="stats">' +
+    '<p class="verdict">' +
+    (r.passed ? '计划已通过验收' : r.verified === r.total ? '任务已验收，计划仍有未满足的条件' : '计划尚未全部验收') +
+    '</p><div class="stats">' +
     stats
       .map(([k, v, d]) => '<div class="stat"><span>' + k + '</span><strong>' + v + '</strong>' + d + '</div>')
       .join('') +
@@ -76,7 +106,7 @@ function overview() {
       .map((m) =>
         line(
           '◇ ' + esc(m.title),
-          m.tasks.every((id) => p.tasks.find((t) => t.id === id).status === 'Verified') ? '已通过' : m.due || '未排期',
+          m.tasks.every((id) => index.get(id).status === 'Verified') ? '已通过' : m.due || '未排期',
         ),
       )
       .join('') +
@@ -85,22 +115,32 @@ function overview() {
     '</p>' +
     p.risks.map((x) => '<p>' + esc(x) + '</p>').join('') +
     '</div></div>' +
-    (p.inventory.length
-      ? '<div class="panel"><h2>影响清单 · 调查 ' +
-        r.inventoryCoverage +
-        '% · 符合 ' +
-        (r.compliance === null ? '—' : r.compliance + '%') +
-        '</h2>' +
-        p.inventory.map((x) => line(esc(x.title), x.state + ' ' + esc(x.evidence))).join('') +
-        '</div>'
-      : '') +
     '<h2>下一步</h2>' +
-    table(r.next.map((x) => p.tasks.find((t) => t.id === x.id)))
+    (next.length ? table(next) : '<p>暂无可直接推进的任务</p>') +
+    (pending.length ? '<h2>阻塞任务</h2>' + table(pending) : '') +
+    (backlog.length
+      ? '<details class="panel"><summary>待细化任务（' + backlog.length + '）</summary>' + table(backlog) + '</details>'
+      : '') +
+    (p.inventory.length
+      ? '<details class="panel"><summary>影响清单（' +
+        p.inventory.length +
+        '） · 调查 ' +
+        r.inventoryCoverage +
+        '% · 清单内符合 ' +
+        (r.compliance === null ? '—' : r.compliance + '%') +
+        '</summary>' +
+        p.inventory.map((x) => line(esc(x.title), x.state + ' ' + esc(x.evidence))).join('') +
+        '</details>'
+      : '') +
+    (history
+      ? '<details class="panel"><summary>变更记录（' + p.history.length + '）</summary>' + history + '</details>'
+      : '')
   )
 }
 function gantt(ts) {
+  const ongoing = (t) => t.actualStart && !t.actualEnd && ['In Progress', 'Blocked'].includes(t.status)
   const dates = ts
-    .flatMap((t) => [t.start, t.end, t.actualStart, t.actualEnd])
+    .flatMap((t) => [t.start, t.end, t.actualStart, ongoing(t) ? data.day : t.actualEnd])
     .filter(Boolean)
     .sort()
   if (!dates.length) return '<p>暂无排期</p>' + table(ts)
@@ -147,7 +187,7 @@ function gantt(ts) {
           '<button class="label" data-id="' + t.id + '">' + t.id + ' ' + esc(t.title) + '</button>',
           (t.start
             ? bar(t, t.start, t.end, t.status === 'Verified' ? '' : t.status === 'Blocked' ? 'blocked' : 'pending')
-            : '<span>未排期</span>') + bar(t, t.actualStart, t.actualEnd, 'actual'),
+            : '<span>未排期</span>') + bar(t, t.actualStart, ongoing(t) ? data.day : t.actualEnd, 'actual'),
         ),
       )
       .join('') +
@@ -159,6 +199,7 @@ function timeline(ts) {
     [
       ['开始', t.start],
       ['截止', t.end],
+      ['实际开始', t.actualStart],
       ['实际完成', t.actualEnd],
     ]
       .filter((x) => x[1] || (!t.start && x[0] === '开始'))
@@ -233,7 +274,8 @@ function detail(id) {
     [
       ['负责人', t.owner],
       ['优先级', priorities[t.priority]],
-      ['计划 / 实际', [t.start, t.end, t.actualStart, t.actualEnd].map((x) => x || '—').join(' / ')],
+      ['计划日期', t.start ? t.start + ' 至 ' + t.end : '未排期'],
+      ['实际日期', t.actualStart ? t.actualStart + ' 至 ' + (t.actualEnd || '尚未完成') : '未开始'],
       ['预估工时', t.hours],
       ['不确定性', t.uncertainty],
       ['需求', p.requirements.filter((a) => t.requirements.includes(a.id)).map((a) => a.title + ' · ' + a.source)],
@@ -312,9 +354,9 @@ function portfolio() {
           '</h2><p>' +
           esc(plan.goal) +
           '</p>' +
-          line('验收进度 ' + m.acceptance + '%', m.verified + ' / ' + m.total + ' 项') +
+          line((m.passed ? '已通过 · ' : '任务验收率 ') + m.acceptance + '%', m.verified + ' / ' + m.total + ' 项') +
           track(m.acceptance) +
-          line(m.blocked + ' 项阻塞 · ' + m.late.length + ' 项延期', '查看计划 →') +
+          line(m.blocked + ' 项阻塞 · ' + delayText(m), '查看计划 →') +
           '</button>'
         )
       })
@@ -331,6 +373,14 @@ function choose(id, reset = true) {
     zoom = 36
   }
   const current = data.plans.find((x) => x.id === active)
+  const unchanged =
+    !reset &&
+    p &&
+    current?.plan &&
+    JSON.stringify(p) === JSON.stringify(current.plan) &&
+    JSON.stringify(r) === JSON.stringify(current.metrics) &&
+    renderedDay === data.day
+  renderedDay = data.day
   p = current?.plan
   r = current?.metrics
   $('#picker').value = active
@@ -345,8 +395,15 @@ function choose(id, reset = true) {
       $('h1').textContent = idLabel(active)
       $('#goal').textContent = '数据未同步 · ' + (current?.error || '计划已移除，请选择其他计划')
     }
-  } else {
+  } else if (!unchanged) {
+    const scroll = $('#view .scroll, #view .board')?.scrollLeft
+    const expanded = [...document.querySelectorAll('#view details[open]')].map((el) =>
+      el.querySelector('summary').textContent.slice(0, 4),
+    )
     render()
+    if (scroll && $('#view .scroll, #view .board')) $('#view .scroll, #view .board').scrollLeft = scroll
+    for (const el of document.querySelectorAll('#view details'))
+      el.open = expanded.includes(el.querySelector('summary').textContent.slice(0, 4))
     if ($('#detail').open) detail(selected)
   }
   const failed = data.plans.filter((x) => x.error).length
@@ -388,7 +445,8 @@ $('form').onsubmit = async (e) => {
     submit.disabled = false
   }
 }
-let syncedAt = ''
+let renderedDay,
+  syncedAt = ''
 const stream = new EventSource('/events')
 stream.onmessage = (event) => {
   try {
