@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { draft, kit, report, change, validate } from './lib/engine.js'
+import { catalog, planFile, readPlan } from './lib/workspace.js'
 import { adapt, targets } from './lib/adapter.js'
 const args = [],
   opt = {}
@@ -12,17 +13,18 @@ try {
     if (!a.startsWith('--')) args.push(a)
     else if (a === '--dry-run') opt.dry = true
     else if (
-      ['--root', '--file', '--port', '--title', '--reason', '--evidence', '--example'].includes(a) &&
+      ['--plan', '--root', '--file', '--port', '--title', '--reason', '--evidence', '--example'].includes(a) &&
       argv.length
     )
       opt[a.slice(2)] = argv.shift()
     else throw Error('未知或缺值参数 ' + a)
   }
+  if (opt.plan !== undefined && opt.file !== undefined) throw Error('--plan 与 --file 不可同时使用')
   const [cmd, a, b] = args,
     root = path.resolve(opt.root || path.dirname(kit)),
-    file = path.resolve(opt.file || path.join(kit, 'workspace/plan.json'))
+    file = path.resolve(opt.file || planFile(opt.plan))
   const out = (x) => console.log(typeof x === 'string' ? x : JSON.stringify(x, null, 2))
-  const read = () => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
+  const read = () => readPlan(file)
   function write(p, create) {
     validate(p)
     fs.mkdirSync(path.dirname(file), { recursive: true })
@@ -36,6 +38,18 @@ try {
     out(file)
   }
   switch (cmd) {
+    case 'plans': {
+      const plans = catalog()
+      out(
+        plans.map(({ id, error, plan, metrics }) =>
+          error
+            ? { id, error }
+            : { id, title: plan.title, total: metrics.total, verified: metrics.verified, blocked: metrics.blocked },
+        ),
+      )
+      if (plans.some((x) => x.error)) process.exitCode = 1
+      break
+    }
     case 'init':
     case 'plan': {
       let p = draft(opt.example || a, b, opt.title)
@@ -83,12 +97,12 @@ try {
     }
     case 'dashboard': {
       const { serve } = await import('./lib/server.js')
-      serve(read, Number(opt.port ?? 4173))
+      serve(read, Number(opt.port ?? 4173), { all: !opt.file, initial: opt.plan })
       break
     }
     default:
       out(
-        'node sdkplan/cli.js init|plan [new|existing|feature|global|fix] [L1|L2|L3] | validate | status | next | update ID STATUS [--reason TEXT] [--evidence TEXT] | adapter install|update|remove claude|codex|deepseek [--dry-run] | doctor | dashboard [--port N] [--root DIR] [--file FILE]',
+        'node sdkplan/cli.js [--plan 标识] plans|init|plan [new|existing|feature|global|fix] [L1|L2|L3] | validate | status | next | update ID STATUS [--reason TEXT] [--evidence TEXT] | adapter install|update|remove claude|codex|deepseek [--dry-run] | doctor | dashboard [--port N] [--root DIR] [--file FILE]',
       )
       if (cmd && cmd !== 'help') process.exitCode = 1
   }

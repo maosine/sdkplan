@@ -4,9 +4,12 @@
     SDKPLAN · 计划工作台</title
   ><link rel="stylesheet" href="/style.css" />
   <aside>
-    <strong><i>◩</i> SDKPLAN</strong><small>工作空间</small>
+    <strong><i>◩</i> SDKPLAN</strong>
+    <div id="switcher" hidden>
+      <button id="home">全部计划</button><button id="newPlan">＋ 新建计划</button> <label for="picker">当前计划</label
+      ><select id="picker"></select>
+    </div>
     <nav></nav>
-    <footer>SDKPLAN / 1.0<br />本地只读模式</footer>
   </aside>
   <main>
     <header><span id="crumb">项目空间</span><span id="sync" role="status">正在同步</span></header>
@@ -14,7 +17,8 @@
       <h1></h1>
       <p id="goal"></p>
       <div id="filters">
-        <input type="search" placeholder="搜索任务、ID 或负责人" aria-label="搜索任务" /><select
+        <input type="search" placeholder="搜索任务、编号或负责人" aria-label="搜索任务" /><select
+          id="status"
           aria-label="状态"
         ></select
         ><button id="reset">重置</button>
@@ -22,9 +26,36 @@
       <div id="view"></div>
     </section>
   </main>
-  <dialog>
+  <dialog id="detail">
     <button id="close">关闭 ×</button>
     <article></article>
+  </dialog>
+  <dialog id="create">
+    <form>
+      <h2>新建计划</h2>
+      <label>计划名称<input name="title" required maxlength="120" placeholder="例如：消息批量导出" /></label>
+      <label>计划标识<input name="id" required maxlength="64" placeholder="例如：批量导出" /></label>
+      <p>用于文件名和命令行。可用中文、小写字母、数字、短横线和下划线。</p>
+      <label
+        >场景<select name="scenario">
+          <option value="feature">功能变更</option>
+          <option value="new">新项目</option>
+          <option value="existing">接手迭代</option>
+          <option value="global">全局整改</option>
+          <option value="fix">缺陷与技术债</option>
+        </select></label
+      >
+      <label
+        >规划深度<select name="level">
+          <option value="">按场景推荐</option>
+          <option value="L1">轻量计划</option>
+          <option value="L2">标准计划</option>
+          <option value="L3">完整计划</option>
+        </select></label
+      >
+      <p role="alert" class="red"></p>
+      <div class="line"><button type="button" id="cancel">取消</button><button class="primary">创建草案</button></div>
+    </form>
   </dialog>
   <script type="module" src="/app.js"></script>
 </html>

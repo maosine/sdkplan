@@ -1,6 +1,6 @@
 # SDKPLAN Core 1.0
 
-在业务根目录运行 node sdkplan/cli.js status 并读取 sdkplan/workspace/plan.json。显式安装路径时替换 sdkplan。无文件先与需求方核对目标、范围、非目标、来源，再用 plan 起草。草案中「待确认」字段必须具体化，不能直接开工。以 schema/plan.json 为字段契约，UTF-8 JSON，ID 全局稳定唯一，不重复利用。
+在业务根目录先运行 node sdkplan/cli.js plans 列出计划。按需求匹配标题和标识，独立工作用 plan feature L2 --plan 标识 --title 名称另建计划，避免把不同目标塞进同一份计划。已有默认计划 default 仍在 sdkplan/workspace/plan.json，其他计划位于 sdkplan/workspace/plans/标识.json。读取对应文件，后续 status、validate、next、update 和 doctor 一律带 --plan 标识。任务编号和依赖仅在单份计划内有效，禁止跨文件更新同名任务。显式安装路径时替换 sdkplan。无文件先与需求方核对目标、范围、非目标、来源，再用 plan 起草。草案中「待确认」字段必须具体化，不能直接开工。以 schema/plan.json 为字段契约，UTF-8 JSON，ID 全局稳定唯一，不重复利用。
 
 ## 分级和工作流
 

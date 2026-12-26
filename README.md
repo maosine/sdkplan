@@ -26,6 +26,20 @@ node sdkplan/cli.js dashboard
 
 > 读取 sdkplan/CORE.md 和现有计划，核实目标和非目标，结合代码检查影响范围。先补齐近期任务的验收和测试，再运行 validate、next。每次状态变更写回同一份计划，报告证据和剩余风险。
 
+## 多计划工作区
+
+正常启动 node sdkplan/cli.js dashboard，点击「全部计划」查看汇总和计划卡片。选择卡片或侧栏下拉框切换计划，点击「新建计划」创建独立草案。名称供人阅读，标识用于定位文件，不能重复。默认计划 default 仍用 workspace/plan.json，其余计划用 workspace/plans/标识.json。仅统计校验成功的计划，异常文件单独提示。界面显示中文状态，文件与命令仍使用原有状态值。
+
+~~~sh
+node sdkplan/cli.js plans
+node sdkplan/cli.js plan feature L2 --plan 搜索优化 --title "搜索优化"
+node sdkplan/cli.js status --plan 搜索优化
+node sdkplan/cli.js validate --plan 搜索优化
+node sdkplan/cli.js dashboard --plan 搜索优化
+~~~
+
+计划标识使用小写字母、数字、中文、短横线或下划线，首位用字母、数字或中文。省略 --plan 时，任务命令继续指向默认计划。浏览器切换不会改变命令行目标。新建只接受本地同源请求，任务编辑继续通过 CLI 或文件完成。
+
 ## 制定、执行与验收
 
 [Core](CORE.md) · [Schema](schema/plan.json) · [模板](templates) · [模拟示例](examples)
@@ -52,7 +66,7 @@ node sdkplan/cli.js init --example fix --file sdkplan/workspace/practice.json
 node sdkplan/cli.js validate --file sdkplan/workspace/practice.json
 ```
 
-示例日期、需求、评审与证据均为模拟数据。每个实例读取一个文件。入口脚本以自身目录定位工具，以其父目录定位业务项目。自定义位置可用 node tools/sdkplan/cli.js doctor --root . --file plans/project.json。--file 相对调用目录解析，只作用于当前命令，入口默认仍指向 workspace。Dashboard 每 1.2 秒重新校验，失败清空视图。总览始终计算全部任务，其余视图支持筛选与详情。甘特图可缩放、横滚和沿依赖跳转。看板仅显示有任务的列，通过 CLI 移动任务。
+示例日期、需求、评审与证据均为模拟数据。常规启动会发现全部计划。显式 --file 仅查看指定文件，禁用新建。入口脚本以自身目录定位工具，以其父目录定位业务项目。自定义位置可用 node tools/sdkplan/cli.js doctor --root . --file plans/project.json。--file 相对调用目录解析，只作用于当前命令，入口默认仍指向 workspace。Dashboard 每 1.2 秒重新校验，失败清空视图。总览始终计算全部任务，其余视图支持筛选与详情。甘特图可缩放、横滚和沿依赖跳转。看板仅显示有任务的列，通过 CLI 移动任务。
 
 ## 更新、诊断和卸载
 

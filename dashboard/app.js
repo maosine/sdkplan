@@ -5,21 +5,21 @@ const $ = (s) => document.querySelector(s),
       .replaceAll('<', '&lt;')
       .replaceAll('>', '&gt;')
       .replaceAll('"', '&quot;')
-const views = ['项目总览', '甘特图', '看板', '时间线', '任务列表']
+const views = ['计划总览', '甘特图', '看板', '时间线', '任务列表']
 let page = 0,
   zoom = 36,
   p,
   r,
   cache,
   selected
-const tag = (t) => '<span class="tag ' + t.status + '">' + t.status + '</span>'
+const tag = (t) => '<span class="tag ' + t.status + '">' + labels[t.status] + '</span>'
 const line = (a, b) => '<div class="line"><b>' + a + '</b><span>' + b + '</span></div>'
 const track = (x) => '<div class="track"><div style="width:' + x + '%"></div></div>'
 const card = (t) =>
   '<button class="card" data-id="' +
   t.id +
   '">' +
-  line(t.id, t.priority) +
+  line(t.id, priorities[t.priority]) +
   esc(t.title) +
   '<span>' +
   esc(t.owner) +
@@ -29,7 +29,7 @@ const card = (t) =>
   tag(t) +
   '</button>'
 const table = (ts) =>
-  '<div class="panel scroll"><div class="row"><span>ID</span>任务<span>状态</span>负责人<span>截止日期</span></div>' +
+  '<div class="panel scroll"><div class="row"><span>编号</span>任务<span>状态</span>负责人<span>截止日期</span></div>' +
   ts
     .map(
       (t) =>
@@ -193,11 +193,11 @@ function render() {
   if (!p) return
   $('#crumb').textContent = '项目空间 / ' + views[page]
   $('h1').textContent = p.title
-  $('#goal').textContent = p.level + ' · ' + p.goal
+  $('#goal').textContent = levels[p.level] + ' · ' + p.goal
   $('#filters').style.display = page ? 'flex' : 'none'
   const ts = p.tasks.filter(
     (t) =>
-      (!$('select').value || t.status === $('select').value) &&
+      (!$('#status').value || t.status === $('#status').value) &&
       [t.id, t.title, t.owner].join(' ').toLowerCase().includes($('input').value.toLowerCase()),
   )
   $('#view').innerHTML = !page
@@ -211,7 +211,7 @@ function render() {
             [...new Set(ts.map((t) => t.status))]
               .map((s) => {
                 const items = ts.filter((t) => t.status === s)
-                return '<div class="lane">' + line(s, items.length) + items.map(card).join('') + '</div>'
+                return '<div class="lane">' + line(labels[s], items.length) + items.map(card).join('') + '</div>'
               })
               .join('') +
             '</div>'
@@ -221,7 +221,7 @@ function render() {
 }
 function detail(id) {
   const t = p.tasks.find((t) => t.id === id)
-  if (!t) return $('dialog').close()
+  if (!t) return $('#detail').close()
   selected = id
   $('article').innerHTML =
     '<h2>' +
@@ -232,6 +232,7 @@ function detail(id) {
     tag(t) +
     [
       ['负责人', t.owner],
+      ['优先级', priorities[t.priority]],
       ['计划 / 实际', [t.start, t.end, t.actualStart, t.actualEnd].map((x) => x || '—').join(' / ')],
       ['预估工时', t.hours],
       ['不确定性', t.uncertainty],
@@ -245,45 +246,193 @@ function detail(id) {
       .join('') +
     '前置任务 ' +
     t.depends.map((d) => '<button data-id="' + d + '">' + d + '</button>').join('')
-  $('dialog').showModal()
+  $('#detail').showModal()
 }
 document.onclick = (e) => {
   const b = e.target.closest('button')
   if (!b) return
-  if (b.id === 'close') return $('dialog').close()
+  if (b.id === 'home') return choose('')
+  if (b.id === 'newPlan') {
+    document.querySelector('form .red').textContent = ''
+    return document.querySelector('#create').showModal()
+  }
+  if (b.id === 'cancel') return document.querySelector('#create').close()
+  if (b.dataset.index !== undefined) return choose(data.plans[Number(b.dataset.index)].id)
+  if (b.id === 'close') return $('#detail').close()
   if (b.dataset.id) return detail(b.dataset.id)
   if (b.dataset.page) page = Number(b.dataset.page)
   if (b.dataset.z) zoom = Math.max(2, Math.min(144, zoom * Number(b.dataset.z)))
-  if (b.id === 'reset') $('input').value = $('select').value = ''
+  if (b.id === 'reset') $('input').value = $('#status').value = ''
   render()
 }
-$('input').oninput = $('select').onchange = render
-async function poll() {
-  try {
-    const res = await fetch('/plan', { signal: AbortSignal.timeout(4000) }),
-      raw = await res.text()
-    if (raw !== cache) {
-      const data = JSON.parse(raw)
-      if (!res.ok) throw Error(data.error)
-      p = data.plan
-      r = data.metrics
-      if (!$('select').options.length)
-        $('select').innerHTML =
-          '<option value="">全部状态</option>' + data.statuses.map((x) => '<option>' + x + '</option>').join('')
-      render()
-      if ($('dialog').open) detail(selected)
-      cache = raw
-      $('#sync').className = ''
-      $('#sync').textContent = '● 已同步 · ' + new Date().toLocaleTimeString()
+$('input').oninput = $('#status').onchange = render
+const labels = {
+  Backlog: '待办',
+  Ready: '待开始',
+  'In Progress': '进行中',
+  Blocked: '已阻塞',
+  Completed: '待验收',
+  Verified: '已验收',
+  Deferred: '已暂缓',
+  Cancelled: '已取消',
+}
+const levels = { L1: '轻量计划', L2: '标准计划', L3: '完整计划' }
+const priorities = { P0: '紧急', P1: '高优先级', P2: '中优先级', P3: '低优先级' }
+let data,
+  active,
+  first = true
+const idLabel = (id) => (id === 'default' ? '默认计划' : id)
+function portfolio() {
+  const valid = data.plans.filter((x) => !x.error)
+  const sum = (k) => valid.reduce((n, x) => n + x.metrics[k], 0)
+  const total = sum('total'),
+    verified = sum('verified')
+  const stats = [
+    ['计划数量', data.plans.length],
+    ['任务总数', total],
+    ['已验收', verified + ' / ' + total],
+    ['阻塞任务', sum('blocked')],
+  ]
+  $('h1').textContent = '全部计划'
+  $('#goal').textContent = '汇总 ' + valid.length + ' 份有效计划，未同步的计划不计入任务统计。'
+  $('#view').innerHTML =
+    '<div class="stats">' +
+    stats.map(([label, n]) => '<div class="stat"><span>' + label + '</span><strong>' + n + '</strong></div>').join('') +
+    '</div><h2>计划列表</h2><div class="plans">' +
+    data.plans
+      .map(({ id, plan, metrics: m, error }, index) => {
+        if (error) return '<div class="panel red">' + esc(idLabel(id)) + ' · 数据未同步<br>' + esc(error) + '</div>'
+        return (
+          '<button class="panel plan" data-index="' +
+          index +
+          '">' +
+          line(levels[plan.level], esc(idLabel(id))) +
+          '<h2>' +
+          esc(plan.title) +
+          '</h2><p>' +
+          esc(plan.goal) +
+          '</p>' +
+          line('验收进度 ' + m.acceptance + '%', m.verified + ' / ' + m.total + ' 项') +
+          track(m.acceptance) +
+          line(m.blocked + ' 项阻塞 · ' + m.late.length + ' 项延期', '查看计划 →') +
+          '</button>'
+        )
+      })
+      .join('') +
+    '</div>' +
+    (!data.plans.length ? '<p>还没有计划，点击「新建计划」开始。</p>' : '')
+}
+function choose(id, reset = true) {
+  active = id
+  if (reset) {
+    page = 0
+    $('#detail').close()
+    $('#status').value = $('input').value = ''
+    zoom = 36
+  }
+  const current = data.plans.find((x) => x.id === active)
+  p = current?.plan
+  r = current?.metrics
+  $('#picker').value = active
+  $('#filters').style.display = 'none'
+  $('nav').hidden = !p
+  $('#crumb').textContent = '工作空间 / 全部计划'
+  if (!p) {
+    $('#detail').close()
+    $('article').textContent = $('#view').textContent = $('h1').textContent = $('#goal').textContent = ''
+    if (!active) portfolio()
+    else if (data.all) {
+      $('h1').textContent = idLabel(active)
+      $('#goal').textContent = '数据未同步 · ' + (current?.error || '计划已移除，请选择其他计划')
     }
-  } catch (e) {
+  } else {
+    render()
+    if ($('#detail').open) detail(selected)
+  }
+  const failed = data.plans.filter((x) => x.error).length
+  const missing = active && !current
+  $('#sync').className = failed || missing ? 'red' : ''
+  $('#sync').textContent =
+    failed || missing
+      ? '数据未同步 · ' + (current?.error || (missing ? '计划已移除' : failed + ' 份计划异常'))
+      : '● 已同步 · ' + new Date().toLocaleTimeString('zh-CN')
+}
+$('#picker').onchange = (e) => choose(e.target.value)
+$('form').onsubmit = async (e) => {
+  e.preventDefault()
+  const input = Object.fromEntries(new FormData(e.target))
+  if (!input.level) delete input.level
+  const submit = $('form .primary')
+  submit.disabled = true
+  try {
+    const res = await fetch('/plans', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    })
+    const result = await res.json()
+    if (!res.ok) {
+      $('form .red').textContent = result.error
+      return
+    }
+    $('#create').close()
+    e.target.reset()
+    active = result.id
+    cache = null
+    page = 0
+    $('#status').value = $('input').value = ''
+    await refresh()
+  } catch {
+    $('form .red').textContent = '无法创建，请检查服务连接'
+  } finally {
+    submit.disabled = false
+  }
+}
+let request = 0
+async function refresh() {
+  const seq = ++request
+  try {
+    const res = await fetch('/plans', { signal: AbortSignal.timeout(4000) }),
+      raw = await res.text()
+    if (seq !== request || raw === cache) return
+    if (!res.ok) throw Error()
+    data = JSON.parse(raw)
+    $('#switcher').hidden = !data.all
+    $('#picker').innerHTML =
+      '<option value="">全部计划</option>' +
+      data.plans
+        .map(
+          (x) =>
+            '<option value="' +
+            esc(x.id) +
+            '">' +
+            esc(x.plan?.title || x.id) +
+            ' · ' +
+            esc(idLabel(x.id)) +
+            '</option>',
+        )
+        .join('')
+    if (!$('#status').options.length)
+      $('#status').innerHTML =
+        '<option value="">全部状态</option>' +
+        data.statuses.map((x) => '<option value="' + x + '">' + labels[x] + '</option>').join('')
+    if (first) active = data.initial ?? (data.plans.length === 1 ? data.plans[0].id : '')
+    choose(active, false)
+    first = false
+    cache = raw
+  } catch {
+    if (seq !== request) return
     p = cache = null
-    $('dialog').close()
+    $('#detail').close()
+    $('#switcher').hidden = $('nav').hidden = true
+    $('#filters').style.display = 'none'
     $('article').textContent = $('#view').textContent = $('h1').textContent = $('#goal').textContent = ''
     $('#sync').className = 'red'
-    $('#sync').textContent = '数据未同步 · ' + e.message
-  } finally {
-    setTimeout(poll, 1200)
+    $('#sync').textContent = '数据未同步 · 请检查本地服务和计划目录'
   }
+}
+async function poll() {
+  await refresh()
+  setTimeout(poll, 1200)
 }
 poll()
