@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    SDKPLAN · 计划工作台</title
+  ><link rel="stylesheet" href="/style.css" />
+  <aside>
+    <strong><i>◩</i> SDKPLAN</strong><small>工作空间</small>
+    <nav></nav>
+    <footer>SDKPLAN / 1.0<br />本地只读模式</footer>
+  </aside>
+  <main>
+    <header><span id="crumb">项目空间</span><span id="sync" role="status">正在同步</span></header>
+    <section>
+      <h1></h1>
+      <p id="goal"></p>
+      <div id="filters">
+        <input type="search" placeholder="搜索任务、ID 或负责人" aria-label="搜索任务" /><select
+          aria-label="状态"
+        ></select
+        ><button id="reset">重置</button>
+      </div>
+      <div id="view"></div>
+    </section>
+  </main>
+  <dialog>
+    <button id="close">关闭 ×</button>
+    <article></article>
+  </dialog>
+  <script type="module" src="/app.js"></script>
+</html>

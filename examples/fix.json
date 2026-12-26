@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "scenario": "fix",
+  "level": "L1",
+  "title": "修复空搜索崩溃",
+  "goal": "空白输入不触发请求",
+  "scope": "空白输入不触发请求",
+  "nonGoals": "更换搜索引擎",
+  "requirements": [
+    {
+      "id": "R0",
+      "title": "修复空搜索崩溃",
+      "source": "模拟需求单 / fix"
+    }
+  ],
+  "phases": [
+    {
+      "id": "P0",
+      "title": "修复与回归"
+    }
+  ],
+  "modules": [
+    {
+      "id": "M0",
+      "title": "修复空搜索崩溃"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T0",
+      "title": "修复空搜索崩溃 · 复现问题并记录预期与实际差异，最小修复并执行回归测试",
+      "phase": "P0",
+      "module": "M0",
+      "requirements": ["R0"],
+      "status": "Ready",
+      "priority": "P1",
+      "owner": "项目组",
+      "depends": [],
+      "uncertainty": "模拟排期，待按环境复核",
+      "acceptance": "仅空格时请求次数为零，普通词请求一次",
+      "tests": ["输入三个空格后再搜索书名，记录请求次数"],
+      "evidence": [],
+      "start": "2026-01-01",
+      "end": "2026-01-01"
+    }
+  ],
+  "milestones": [
+    {
+      "id": "K0",
+      "title": "交付",
+      "tasks": ["T0"],
+      "due": "2026-01-01"
+    }
+  ],
+  "risks": ["样本遗漏边界，发布前复查 输入三个空格后再搜索书名，记录请求次数"],
+  "inventory": [],
+  "history": []
+}

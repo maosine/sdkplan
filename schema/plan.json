@@ -1,0 +1,195 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "scenario",
+    "level",
+    "title",
+    "goal",
+    "scope",
+    "nonGoals",
+    "requirements",
+    "phases",
+    "modules",
+    "milestones",
+    "tasks",
+    "risks",
+    "inventory",
+    "history"
+  ],
+  "properties": {
+    "version": { "const": 1 },
+    "scenario": { "enum": ["new", "existing", "feature", "global", "fix"] },
+    "level": { "enum": ["L1", "L2", "L3"] },
+    "title": { "type": "string", "pattern": "\\S" },
+    "goal": { "type": "string", "pattern": "\\S" },
+    "scope": { "type": "string", "pattern": "\\S" },
+    "nonGoals": { "type": "string", "pattern": "\\S" },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "source"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$" },
+          "title": { "type": "string", "pattern": "\\S" },
+          "source": { "type": "string", "pattern": "\\S" }
+        }
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "phases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$" },
+          "title": { "type": "string", "pattern": "\\S" }
+        }
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "modules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$" },
+          "title": { "type": "string", "pattern": "\\S" }
+        }
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "milestones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "tasks"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$" },
+          "title": { "type": "string", "pattern": "\\S" },
+          "tasks": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$" },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "due": { "type": "string", "format": "date" }
+        }
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "phase",
+          "module",
+          "requirements",
+          "status",
+          "priority",
+          "owner",
+          "depends",
+          "uncertainty",
+          "acceptance",
+          "tests",
+          "evidence"
+        ],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$" },
+          "title": { "type": "string", "pattern": "\\S" },
+          "phase": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$" },
+          "module": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$" },
+          "requirements": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$" },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "status": {
+            "enum": ["Backlog", "Ready", "In Progress", "Blocked", "Completed", "Verified", "Deferred", "Cancelled"]
+          },
+          "priority": { "enum": ["P0", "P1", "P2", "P3"] },
+          "owner": { "type": "string", "pattern": "\\S" },
+          "depends": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$" },
+            "minItems": 0,
+            "uniqueItems": true
+          },
+          "start": { "type": "string", "format": "date" },
+          "end": { "type": "string", "format": "date" },
+          "actualStart": { "type": "string", "format": "date" },
+          "actualEnd": { "type": "string", "format": "date" },
+          "hours": { "type": "number", "exclusiveMinimum": 0 },
+          "uncertainty": { "type": "string", "pattern": "\\S" },
+          "acceptance": { "type": "string", "pattern": "\\S" },
+          "tests": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "\\S" },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "evidence": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "\\S" },
+            "minItems": 0,
+            "uniqueItems": true
+          },
+          "blocker": { "type": "string", "pattern": "\\S" },
+          "reason": { "type": "string", "pattern": "\\S" }
+        }
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "risks": { "type": "array", "items": { "type": "string", "pattern": "\\S" }, "minItems": 0, "uniqueItems": true },
+    "inventory": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "state"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$" },
+          "title": { "type": "string", "pattern": "\\S" },
+          "state": { "enum": ["符合", "不符合", "不适用", "未知"] },
+          "evidence": { "type": "string", "pattern": "\\S" }
+        }
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["at", "reason", "impact"],
+        "properties": {
+          "at": { "type": "string", "format": "date-time" },
+          "reason": { "type": "string", "pattern": "\\S" },
+          "impact": { "type": "string", "pattern": "\\S" }
+        }
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    }
+  }
+}

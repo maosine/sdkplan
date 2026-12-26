@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "scenario": "new",
+  "level": "L3",
+  "title": "预约服务上线",
+  "goal": "访客只可预约空闲时段",
+  "scope": "访客只可预约空闲时段",
+  "nonGoals": "支付",
+  "requirements": [
+    {
+      "id": "R0",
+      "title": "预约服务上线",
+      "source": "模拟需求单 / new"
+    }
+  ],
+  "phases": [
+    {
+      "id": "P0",
+      "title": "调研与范围"
+    },
+    {
+      "id": "P1",
+      "title": "设计与实施"
+    },
+    {
+      "id": "P2",
+      "title": "发布与复盘"
+    }
+  ],
+  "modules": [
+    {
+      "id": "M0",
+      "title": "预约服务上线"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T0",
+      "title": "预约服务上线 · 确认用户、成功指标和 MVP 边界",
+      "phase": "P0",
+      "module": "M0",
+      "requirements": ["R0"],
+      "status": "Verified",
+      "priority": "P1",
+      "owner": "项目组",
+      "depends": [],
+      "uncertainty": "模拟排期，待按环境复核",
+      "acceptance": "评审用例覆盖以下条件：重复提交返回冲突，原预约保留",
+      "tests": ["评审测试设计：并发提交同一时段两次，检查唯一预约和冲突响应"],
+      "evidence": ["模拟评审记录 · 已核对用例：并发提交同一时段两次，检查唯一预约和冲突响应"],
+      "start": "2026-01-01",
+      "end": "2026-01-01",
+      "actualStart": "2026-01-01",
+      "actualEnd": "2026-01-01"
+    },
+    {
+      "id": "T1",
+      "title": "预约服务上线 · 打通核心流程并演练部署回退",
+      "phase": "P1",
+      "module": "M0",
+      "requirements": ["R0"],
+      "status": "Ready",
+      "priority": "P1",
+      "owner": "开发",
+      "depends": ["T0"],
+      "uncertainty": "模拟排期，待按环境复核",
+      "acceptance": "重复提交返回冲突，原预约保留",
+      "tests": ["并发提交同一时段两次，检查唯一预约和冲突响应"],
+      "evidence": [],
+      "start": "2026-01-02",
+      "end": "2026-01-02"
+    },
+    {
+      "id": "T2",
+      "title": "预约服务上线 · 核验覆盖、发布和回退",
+      "phase": "P2",
+      "module": "M0",
+      "requirements": ["R0"],
+      "status": "Backlog",
+      "priority": "P1",
+      "owner": "项目组",
+      "depends": ["T1"],
+      "uncertainty": "模拟排期，待按环境复核",
+      "acceptance": "重复提交返回冲突，原预约保留",
+      "tests": ["并发提交同一时段两次，检查唯一预约和冲突响应"],
+      "evidence": [],
+      "start": "2026-01-03",
+      "end": "2026-01-03"
+    }
+  ],
+  "milestones": [
+    {
+      "id": "K0",
+      "title": "交付",
+      "tasks": ["T0", "T1", "T2"],
+      "due": "2026-01-03"
+    }
+  ],
+  "risks": ["样本遗漏边界，发布前复查 并发提交同一时段两次，检查唯一预约和冲突响应"],
+  "inventory": [],
+  "history": []
+}

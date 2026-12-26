@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "scenario": "existing",
+  "level": "L2",
+  "title": "订单存量迁移",
+  "goal": "旧订单读取不受表结构升级影响",
+  "scope": "旧订单读取不受表结构升级影响",
+  "nonGoals": "变更计费规则",
+  "requirements": [
+    {
+      "id": "R0",
+      "title": "订单存量迁移",
+      "source": "模拟需求单 / existing"
+    }
+  ],
+  "phases": [
+    {
+      "id": "P0",
+      "title": "需求与设计"
+    },
+    {
+      "id": "P1",
+      "title": "交付与验收"
+    }
+  ],
+  "modules": [
+    {
+      "id": "M0",
+      "title": "订单存量迁移"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T0",
+      "title": "订单存量迁移 · 记录当前行为和回归基线",
+      "phase": "P0",
+      "module": "M0",
+      "requirements": ["R0"],
+      "status": "Verified",
+      "priority": "P1",
+      "owner": "项目组",
+      "depends": [],
+      "uncertainty": "模拟排期，待按环境复核",
+      "acceptance": "评审用例覆盖以下条件：迁移前后订单数与逐笔金额相等",
+      "tests": ["评审测试设计：导入含退款的快照，对比迁移和回滚后的数据"],
+      "evidence": ["模拟评审记录 · 已核对用例：导入含退款的快照，对比迁移和回滚后的数据"],
+      "start": "2026-01-01",
+      "end": "2026-01-01",
+      "actualStart": "2026-01-01",
+      "actualEnd": "2026-01-01"
+    },
+    {
+      "id": "T1",
+      "title": "订单存量迁移 · 小步迁移并对比兼容性",
+      "phase": "P1",
+      "module": "M0",
+      "requirements": ["R0"],
+      "status": "Ready",
+      "priority": "P1",
+      "owner": "开发",
+      "depends": ["T0"],
+      "uncertainty": "模拟排期，待按环境复核",
+      "acceptance": "迁移前后订单数与逐笔金额相等",
+      "tests": ["导入含退款的快照，对比迁移和回滚后的数据"],
+      "evidence": [],
+      "start": "2026-01-02",
+      "end": "2026-01-02"
+    }
+  ],
+  "milestones": [
+    {
+      "id": "K0",
+      "title": "交付",
+      "tasks": ["T0", "T1"],
+      "due": "2026-01-02"
+    }
+  ],
+  "risks": ["样本遗漏边界，发布前复查 导入含退款的快照，对比迁移和回滚后的数据"],
+  "inventory": [],
+  "history": []
+}

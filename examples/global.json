@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "scenario": "global",
+  "level": "L3",
+  "title": "统一键盘导航",
+  "goal": "所有弹窗关闭后焦点回到触发按钮",
+  "scope": "所有弹窗关闭后焦点回到触发按钮",
+  "nonGoals": "改动视觉样式",
+  "requirements": [
+    {
+      "id": "R0",
+      "title": "统一键盘导航",
+      "source": "模拟需求单 / global"
+    }
+  ],
+  "phases": [
+    {
+      "id": "P0",
+      "title": "调研与范围"
+    },
+    {
+      "id": "P1",
+      "title": "设计与实施"
+    },
+    {
+      "id": "P2",
+      "title": "发布与复盘"
+    }
+  ],
+  "modules": [
+    {
+      "id": "M0",
+      "title": "统一键盘导航"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T0",
+      "title": "统一键盘导航 · 枚举全部入口和例外",
+      "phase": "P0",
+      "module": "M0",
+      "requirements": ["R0"],
+      "status": "Verified",
+      "priority": "P1",
+      "owner": "项目组",
+      "depends": [],
+      "uncertainty": "模拟排期，待按环境复核",
+      "acceptance": "评审用例覆盖以下条件：两处入口均通过键盘操作和焦点断言",
+      "tests": ["评审测试设计：逐个打开设置与分享弹窗，按 Esc 后检查 activeElement"],
+      "evidence": ["模拟评审记录 · 已核对用例：逐个打开设置与分享弹窗，按 Esc 后检查 activeElement"],
+      "start": "2026-01-01",
+      "end": "2026-01-01",
+      "actualStart": "2026-01-01",
+      "actualEnd": "2026-01-01"
+    },
+    {
+      "id": "T1",
+      "title": "统一键盘导航 · 分批整改并复扫全部影响项",
+      "phase": "P1",
+      "module": "M0",
+      "requirements": ["R0"],
+      "status": "Ready",
+      "priority": "P1",
+      "owner": "开发",
+      "depends": ["T0"],
+      "uncertainty": "模拟排期，待按环境复核",
+      "acceptance": "两处入口均通过键盘操作和焦点断言",
+      "tests": ["逐个打开设置与分享弹窗，按 Esc 后检查 activeElement"],
+      "evidence": [],
+      "start": "2026-01-02",
+      "end": "2026-01-02"
+    },
+    {
+      "id": "T2",
+      "title": "统一键盘导航 · 核验覆盖、发布和回退",
+      "phase": "P2",
+      "module": "M0",
+      "requirements": ["R0"],
+      "status": "Backlog",
+      "priority": "P1",
+      "owner": "项目组",
+      "depends": ["T1"],
+      "uncertainty": "模拟排期，待按环境复核",
+      "acceptance": "两处入口均通过键盘操作和焦点断言",
+      "tests": ["逐个打开设置与分享弹窗，按 Esc 后检查 activeElement"],
+      "evidence": [],
+      "start": "2026-01-03",
+      "end": "2026-01-03"
+    }
+  ],
+  "milestones": [
+    {
+      "id": "K0",
+      "title": "交付",
+      "tasks": ["T0", "T1", "T2"],
+      "due": "2026-01-03"
+    }
+  ],
+  "risks": ["样本遗漏边界，发布前复查 逐个打开设置与分享弹窗，按 Esc 后检查 activeElement"],
+  "inventory": [
+    {
+      "id": "I0",
+      "title": "设置弹窗",
+      "state": "符合",
+      "evidence": "模拟走查：Esc 返回设置按钮"
+    },
+    {
+      "id": "I1",
+      "title": "分享弹窗",
+      "state": "不符合",
+      "evidence": "模拟走查：关闭后焦点丢失"
+    },
+    {
+      "id": "I2",
+      "title": "全屏页面",
+      "state": "不适用",
+      "evidence": "无弹窗"
+    },
+    {
+      "id": "I3",
+      "title": "嵌入页面",
+      "state": "未知"
+    }
+  ],
+  "history": []
+}
