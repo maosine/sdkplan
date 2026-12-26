@@ -40,23 +40,32 @@
         >中文文件名（可选）<input name="name" maxlength="64" placeholder="默认从计划名称生成，无需填写 .json"
       /></label>
       <p>文件名需含汉字，可搭配数字、短横线和下划线。</p>
-      <label
-        >场景<select name="scenario">
-          <option value="feature">功能变更</option>
-          <option value="new">新项目</option>
-          <option value="existing">接手迭代</option>
-          <option value="global">全局整改</option>
-          <option value="fix">缺陷与技术债</option>
-        </select></label
-      >
-      <label
-        >规划深度<select name="level">
-          <option value="">按场景推荐</option>
-          <option value="L1">轻量计划</option>
-          <option value="L2">标准计划</option>
-          <option value="L3">完整计划</option>
-        </select></label
-      >
+      <div class="plan-options">
+        <label
+          >场景
+          <select name="scenario">
+            <option value="feature" data-level="L2">功能新增与变更</option>
+            <option value="new" data-level="L3">新项目</option>
+            <option value="existing" data-level="L2">接手迭代</option>
+            <option value="global" data-level="L3">全局整改</option>
+            <option value="fix" data-level="L1">缺陷与技术债</option>
+          </select>
+        </label>
+        <label
+          >规划深度
+          <select name="level" aria-describedby="level-guide">
+            <option value="">按场景推荐</option>
+            <option value="L1">L1 轻量计划</option>
+            <option value="L2">L2 标准计划</option>
+            <option value="L3">L3 完整计划</option>
+          </select>
+        </label>
+      </div>
+      <ul id="level-guide">
+        <li data-level="L1"><b>L1 轻量计划</b>新增一个按钮、增加一个筛选条件。</li>
+        <li data-level="L2"><b>L2 标准计划</b>新增一个完整功能模块，涉及多个文件或接口。</li>
+        <li data-level="L3"><b>L3 完整计划</b>大型功能开发，涉及架构、数据库、多模块协同。</li>
+      </ul>
       <p role="alert" class="red"></p>
       <div class="line"><button type="button" id="cancel">取消</button><button class="primary">创建草案</button></div>
     </form>

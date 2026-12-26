@@ -85,6 +85,18 @@ try {
   fs.writeFileSync(file, JSON.stringify(p))
   await page.waitForSelector('#sync:not(.red)')
   await page.click('#newPlan')
+  const activeLevel = page.locator('#level-guide [aria-current=true]')
+  assert.equal(await page.locator('#level-guide li').count(), 3)
+  for (const id of ['new', 'existing', 'global', 'fix', 'feature']) {
+    await page.selectOption('[name=scenario]', id)
+    assert.equal(await activeLevel.getAttribute('data-level'), draft(id).level)
+  }
+  await page.selectOption('[name=level]', 'L1')
+  assert.match(await activeLevel.innerText(), /增加一个筛选条件/)
+  await page.selectOption('[name=level]', '')
+  assert.match(await activeLevel.innerText(), /新增一个完整功能模块/)
+  const scenario = await page.selectOption('[name=scenario]', { label: '功能新增与变更' })
+  assert.deepEqual(scenario, ['feature'])
   await page.fill('[name=title]', '独立开发计划')
   await page.fill('[name=id]', '搜索')
   await page.click('form .primary')

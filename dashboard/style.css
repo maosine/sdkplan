@@ -422,6 +422,50 @@ form select {
 form p {
   font-size: 13px;
 }
+.plan-options {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  column-gap: 14px;
+}
+#level-guide {
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: #50637a;
+}
+#level-guide li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 6px;
+}
+#level-guide li[aria-current='true'] {
+  color: #056356;
+  background: #e6f6f2;
+}
+@media (max-width: 520px) {
+  #create {
+    padding: 18px;
+  }
+  #create input,
+  #create select {
+    margin: 4px 0 8px;
+  }
+  #create p {
+    margin-bottom: 8px;
+  }
+  #level-guide li {
+    padding: 5px 6px;
+    text-wrap: balance;
+  }
+  .plan-options,
+  #level-guide li {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
 @media (max-width: 900px) {
   #switcher {
     display: grid;

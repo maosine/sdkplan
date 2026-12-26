@@ -296,6 +296,7 @@ document.onclick = (e) => {
   if (b.id === 'home') return choose('')
   if (b.id === 'newPlan') {
     document.querySelector('form .red').textContent = ''
+    updateLevelGuide()
     return document.querySelector('#create').showModal()
   }
   if (b.id === 'cancel') return document.querySelector('#create').close()
@@ -417,6 +418,15 @@ function choose(id, reset = true) {
       : '● 实时同步 · ' + syncedAt
 }
 $('#picker').onchange = (e) => choose(e.target.value)
+function updateLevelGuide() {
+  const { scenario, level } = $('form').elements
+  const recommended = scenario.selectedOptions[0].dataset.level
+  level.options[0].textContent = '按场景推荐 · ' + recommended + ' ' + levels[recommended]
+  for (const item of document.querySelectorAll('#level-guide li')) {
+    item.setAttribute('aria-current', String(item.dataset.level === (level.value || recommended)))
+  }
+}
+$('.plan-options').onchange = updateLevelGuide
 $('form').onsubmit = async (e) => {
   e.preventDefault()
   const input = Object.fromEntries(new FormData(e.target))

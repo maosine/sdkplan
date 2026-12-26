@@ -85,7 +85,7 @@ node sdkplan/cli.js rename --plan 搜索优化 --name 搜索性能优化
 
 [Core](CORE.md) · [Schema](schema/plan.json) · [模板](templates) · [模拟示例](examples)
 
-init 与 plan 均创建新计划，禁止覆盖。按场景选择 new 新项目、existing 接手、feature 功能、global 全局、fix 缺陷。可选 L1、L2、L3，省略用场景推荐值。运行 plans 查看实际路径，可在编辑器中修改计划内容。将待确认内容替换为真实信息，按需要补充任务、依赖与日期。完成以下命令之间相应的实际工作后再推进状态。
+init 与 plan 均创建新计划，禁止覆盖。按场景选择 new 新项目、existing 接手、feature 功能新增与变更、global 全局、fix 缺陷。可选 L1、L2、L3，省略用场景推荐值。运行 plans 查看实际路径，可在编辑器中修改计划内容。将待确认内容替换为真实信息，按需要补充任务、依赖与日期。完成以下命令之间相应的实际工作后再推进状态。
 
 ```sh
 node sdkplan/cli.js validate
