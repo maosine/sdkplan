@@ -6,7 +6,8 @@
   <aside>
     <strong><i>◩</i> SDKPLAN</strong>
     <div id="switcher" hidden>
-      <button id="home">全部计划</button><button id="newPlan">＋ 新建计划</button> <label for="picker">当前计划</label
+      <button id="home">当前计划</button><button id="history">历史计划</button><button id="newPlan">＋ 新建计划</button>
+      <label for="picker">切换计划</label
       ><select id="picker"></select>
     </div>
     <nav></nav>
@@ -14,6 +15,10 @@
   <main>
     <header><span id="crumb">项目空间</span><span id="sync" role="status">正在同步</span></header>
     <section>
+      <div id="archiveInfo" hidden>
+        <button id="backHistory">← 历史计划</button><span>只读归档</span
+        ><button id="reactivate" class="primary">重新激活</button>
+      </div>
       <h1></h1>
       <p id="goal"></p>
       <div id="filters">
@@ -26,6 +31,16 @@
       <div id="view"></div>
     </section>
   </main>
+  <dialog id="restoreDialog">
+    <h2>重新激活计划</h2>
+    <p id="restoreTitle"></p>
+    <label>激活原因<input id="restoreReason" maxlength="500" placeholder="例如：验收后发现需要返工" /></label>
+    <p>移回当前计划，保留原任务状态、历史和证据。需要返工时再更新对应任务。</p>
+    <p class="red" role="alert"></p>
+    <div class="line">
+      <button id="cancelRestore">取消</button><button class="primary" id="confirmRestore">确认激活</button>
+    </div>
+  </dialog>
   <dialog id="detail">
     <button id="close">关闭 ×</button>
     <article></article>

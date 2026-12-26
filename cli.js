@@ -2,8 +2,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { draft, kit, report, change, validate, reviseTime } from './lib/engine.js'
-import { calibrate, catalog, planFile, checkedRead, managedPlan } from './lib/workspace.js'
-import { register } from './lib/names.js'
+import { calibrate, catalog, listActive, planFile, checkedRead, managedPlan } from './lib/workspace.js'
+import { archivePlan, restorePlan, historyList, historyItem, lifecycle, terminal } from './lib/archive.js'
+import { register, readArchive } from './lib/names.js'
 import { checkpoint } from './lib/history.js'
 import { legacy, hasLegacy, ensureWorkspace } from './lib/storage.js'
 import { migrate } from './lib/migrate.js'
@@ -15,6 +16,7 @@ try {
   while (argv.length) {
     const a = argv.shift()
     if (!a.startsWith('--')) args.push(a)
+    else if (a === '--history') opt.history = true
     else if (a === '--dry-run') opt.dry = true
     else if (a === '--cascade') opt.cascade = true
     else if (
@@ -43,6 +45,8 @@ try {
     workspace = path.join(root, '.sdkplan')
   if (opt.name && (!['plan', 'init', 'rename'].includes(cmd) || opt.file))
     throw Error('--name 仅用于按标识创建计划或改名')
+  if (opt.history && cmd !== 'plans') throw Error('--history 仅用于 plans')
+  if (['restore', 'archive', 'history'].includes(cmd) && opt.file) throw Error('归档操作仅支持工作区计划标识')
   const edits = ['update', 'estimate', 'schedule'].includes(cmd)
   if (opt.at && cmd !== 'schedule') throw Error('--at 仅用于 schedule')
   if ((cmd === 'estimate' && args.length !== 3) || (cmd === 'schedule' && args.length !== 1))
@@ -57,7 +61,10 @@ try {
   const file = path.resolve(opt.file || planFile(opt.plan, workspace))
   if ((edits || cmd === 'plan' || cmd === 'init') && file.startsWith(legacy + path.sep))
     throw Error('请使用业务项目 .sdkplan 目录，不要写入旧工具工作区')
-  if (opt.dry && !['adapter', 'init', 'plan', 'update', 'rename', 'estimate', 'schedule'].includes(cmd))
+  if (
+    opt.dry &&
+    !['adapter', 'init', 'plan', 'update', 'rename', 'estimate', 'schedule', 'archive', 'restore'].includes(cmd)
+  )
     throw Error('该命令不支持 --dry-run')
   if (opt.cascade && (cmd !== 'update' || b !== 'In Progress')) throw Error('--cascade 仅用于任务返工')
   if (cmd === 'doctor' && a && !Object.hasOwn(targets, a)) throw Error('未知入口 ' + a)
@@ -66,8 +73,18 @@ try {
     throw Error('仅转入 Verified 时可提交 --evidence，其他状态请用 --reason')
   if (cmd === 'update' && args.length !== 3) throw Error('请指定任务编号和完整状态，含空格的状态需要加引号')
   const out = (x) => console.log(typeof x === 'string' ? x : JSON.stringify(x, null, 2))
+  const archived = readArchive(workspace)
+  const chosen = opt.plan ?? 'default'
+  const inArchive = archived.has(chosen) && !opt.file
+  const relArchive = path.relative(path.join(workspace, 'archive'), file)
+  if (edits && ((!relArchive.startsWith('..' + path.sep) && !path.isAbsolute(relArchive)) || inArchive))
+    throw Error('历史计划只读，请先 restore --plan 标识 --reason 原因')
+  if (inArchive && !opt.plan && ['status', 'next', 'validate'].includes(cmd))
+    throw Error('默认计划已归档，请运行 plans 选择当前计划')
   const read = () =>
-    checkedRead(cmd === 'dashboard' && !opt.file ? planFile(opt.plan, workspace) : file, workspace, !opt.dry)
+    inArchive && opt.plan
+      ? historyItem(workspace, chosen).plan
+      : checkedRead(cmd === 'dashboard' && !opt.file ? planFile(opt.plan, workspace) : file, workspace, !opt.dry)
   function write(p, create, original) {
     const id = managedPlan(file, workspace)
     if (create && fs.existsSync(file)) throw Error('计划已存在，禁止覆盖')
@@ -89,7 +106,7 @@ try {
       }
     }
     if (id) checkpoint(workspace, id, p)
-    out(file)
+    return { file, id, p }
   }
   switch (cmd) {
     case 'rename': {
@@ -98,23 +115,39 @@ try {
       out({ preview: !!opt.dry, id: opt.plan, from: file, to: target })
       break
     }
+    case 'history':
+      out(opt.plan ? historyItem(workspace, opt.plan) : historyList(workspace))
+      break
+    case 'restore':
+      if (!opt.plan) throw Error('请指定 --plan 标识')
+      out(restorePlan(workspace, opt.plan, opt.reason, opt.dry))
+      break
+    case 'archive': {
+      if (opt.plan) {
+        out(archivePlan(workspace, chosen, opt.dry, true))
+        break
+      }
+      const rows = catalog(workspace, undefined, false)
+      const changes = []
+      for (const row of rows) {
+        if (row.error) {
+          changes.push({ id: row.id, error: row.error })
+          process.exitCode = 1
+          continue
+        }
+        if (terminal(row.state)) changes.push(archivePlan(workspace, row.id, opt.dry))
+      }
+      out(changes)
+      break
+    }
     case 'plans': {
-      const plans = catalog(workspace)
-      out(
-        plans.map(({ id, file, error, plan, metrics }) =>
-          error
-            ? { id, file, error }
-            : {
-                id,
-                file,
-                title: plan.title,
-                total: metrics.total,
-                verified: metrics.verified,
-                blocked: metrics.blocked,
-              },
-        ),
-      )
-      if (plans.some((x) => x.error)) process.exitCode = 1
+      if (opt.history) {
+        out(historyList(workspace))
+        break
+      }
+      const rows = listActive(workspace)
+      out(rows.map(({ samples, ...entry }) => entry))
+      if (rows.some((x) => x.error)) process.exitCode = 1
       break
     }
     case 'init':
@@ -126,7 +159,7 @@ try {
       if (opt.file) {
         const rel = path.relative(workspace, file)
         if (rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) {
-          write(p, true)
+          if (write(p, true)) out(file)
           break
         }
         const dir = path.dirname(file)
@@ -143,7 +176,12 @@ try {
     case 'validate':
     case 'status':
     case 'next': {
-      const r = report(read())
+      const p = read(),
+        r = report(p)
+      if (cmd === 'validate' && !inArchive && terminal(lifecycle(p, r))) {
+        const id = managedPlan(file, workspace)
+        if (id) archivePlan(workspace, id)
+      }
       out(cmd === 'next' ? r.next : cmd === 'validate' ? { valid: true, warnings: r.warnings } : r)
       break
     }
@@ -164,13 +202,22 @@ try {
       }
       const lock = file + '.lock'
       const fd = fs.openSync(lock, 'wx')
+      let saved
       try {
         const original = fs.readFileSync(file, 'utf8')
-        write(edit(), false, original)
+        saved = write(edit(), false, original)
       } finally {
         fs.closeSync(fd)
         fs.unlinkSync(lock)
       }
+      if (saved.id && terminal(lifecycle(saved.p, report(saved.p)))) {
+        try {
+          out(archivePlan(workspace, saved.id))
+        } catch (e) {
+          if (readArchive(workspace).has(saved.id)) out('已归档 ' + saved.id)
+          else throw Error('状态已保存，自动归档失败，请运行 archive 重试。' + e.message)
+        }
+      } else out(file)
       break
     }
     case 'adapter':
@@ -195,7 +242,13 @@ try {
       }
       if (!opt.file && !opt.plan) {
         const plans = catalog(workspace)
-        if (!plans.length) throw Error('工作区没有计划，请先创建计划')
+        if (!plans.length && !archived.size) throw Error('工作区没有计划，请先创建计划')
+        out('历史计划 ' + archived.size + ' 份')
+        for (const [id, entry] of archived)
+          if (!fs.existsSync(path.join(workspace, entry.file))) {
+            out(id + ' 归档文件缺失')
+            process.exitCode = 1
+          }
         for (const x of plans) {
           if (!x.error && fs.existsSync(planFile(x.id, workspace) + '.lock')) {
             out(x.id + ' 检测到写锁')
@@ -214,7 +267,7 @@ try {
     }
     default:
       out(
-        'node sdkplan/cli.js [--plan 标识] migrate|plans|init|plan [new|existing|feature|global|fix] [L1|L2|L3] [--title 名称] [--name 中文文件名] | rename --plan 标识 --name 中文文件名 [--dry-run] | validate | status | next | estimate ID MINUTES | schedule --at ISO_TIME | update ID STATUS [--cascade] [--reason TEXT] [--evidence TEXT] | adapter install|update|remove claude|codex|deepseek [--dry-run] | doctor | dashboard [--port N] [--root DIR] [--file FILE]',
+        'node sdkplan/cli.js [--plan 标识] migrate|plans [--history]|history [--plan 标识]|archive [--plan 标识] [--dry-run]|restore --plan 标识 --reason 原因 [--dry-run]|init|plan [new|existing|feature|global|fix] [L1|L2|L3] [--title 名称] [--name 中文文件名] | rename --plan 标识 --name 中文文件名 [--dry-run] | validate | status | next | estimate ID MINUTES | schedule --at ISO_TIME | update ID STATUS [--cascade] [--reason TEXT] [--evidence TEXT] | adapter install|update|remove claude|codex|deepseek [--dry-run] | doctor | dashboard [--port N] [--root DIR] [--file FILE]',
       )
       if (cmd && cmd !== 'help') process.exitCode = 1
   }

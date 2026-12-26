@@ -27,13 +27,14 @@ project/
 │   ├── .gitignore              建议与计划一起提交
 │   ├── 计划索引.json           标识与文件名对照表
 │   ├── 导出工单.json           默认计划，可选
-│   ├── plans/                  各独立计划
+│   ├── plans/                  当前独立计划
+│   ├── archive/                已完成或全部取消的计划及归档索引.json
 │   ├── .history/               本地恢复快照，忽略
 │   └── backups/                入口备份与迁移归档，忽略
 └── 业务源码
 ~~~
 
-工具不会替你提交或上传计划。团队共享时检查计划和证据是否含敏感内容，在业务仓库提交 .sdkplan/.gitignore、计划索引.json 和索引对应的计划文件。新设备拉取业务仓库并安装工具依赖后，直接运行 plans 和 dashboard，无需重新创建计划。仅本地使用时，在业务仓库的 .git/info/exclude 加入 /.sdkplan/。已有项目自定的忽略规则会保留，可用 git status --untracked-files=all 核对。
+工具不会替你提交或上传计划。团队共享时检查计划和证据是否含敏感内容，在业务仓库提交 .sdkplan/.gitignore、计划索引.json、当前计划以及 archive/ 内的历史计划和归档索引.json。新设备拉取业务仓库并安装工具依赖后，直接运行 plans 和 dashboard，无需重新创建计划。仅本地使用时，在业务仓库的 .git/info/exclude 加入 /.sdkplan/。已有项目自定的忽略规则会保留，可用 git status --untracked-files=all 核对。
 
 ### 从旧版本升级
 
@@ -55,11 +56,11 @@ migrate 从工具内旧 workspace/ 迁出计划、历史和备份。预检失败
 
 进入新会话后可发出以下指令：
 
-> 读取 sdkplan/CORE.md 和现有计划，核实目标和非目标，结合代码检查影响范围。先补齐近期任务的验收和测试，再运行 validate、next。每次状态变更写回同一份计划，报告证据和剩余风险。
+> 读取 sdkplan/CORE.md 和 plans 的当前摘要，只打开与需求匹配的当前计划，核实目标和非目标，结合代码检查影响范围。先补齐近期任务的验收和测试，再运行 validate、next。每次状态变更写回同一份计划，报告证据和剩余风险。
 
 ## 多计划工作区
 
-正常启动 node sdkplan/cli.js dashboard，点击「全部计划」查看汇总和计划卡片。选择卡片或侧栏下拉框切换计划，点击「新建计划」创建独立草案。命令行标识保持稳定。默认计划 default 存为 .sdkplan/中文名称.json，独立计划存为 .sdkplan/plans/中文名称.json。仅统计校验成功的计划，异常文件单独提示。界面显示中文状态，文件与命令仍使用原有状态值。
+正常启动 node sdkplan/cli.js dashboard，点击「当前计划」查看汇总和计划卡片。选择卡片或侧栏下拉框切换计划，点击「新建计划」创建独立草案。命令行标识保持稳定。默认计划 default 存为 .sdkplan/中文名称.json，独立计划存为 .sdkplan/plans/中文名称.json。仅统计校验成功的计划，异常文件单独提示。界面显示中文状态，文件与命令仍使用原有状态值。
 
 ~~~sh
 node sdkplan/cli.js plans
@@ -100,6 +101,24 @@ node sdkplan/cli.js update T0 Verified --plan default --evidence "$TEST_RESULT"
 
 TEST_RESULT 应包含真实命令、通过结果及产物路径。阻塞示例为 node sdkplan/cli.js update T0 Blocked --plan default --reason "等待接口契约"。CLI 校验字段与引用，不能证明证据真实性，需人工复核。
 
+## 自动归档与返工
+
+工作区计划最终验收通过或全部取消后，update 自动将原件移入 .sdkplan/archive/。手动编辑、旧版升级后，运行 plans、对该计划执行 validate，或打开多计划面板时也会检查归档条件。仅交付、部分取消、验收仍有缺口或影响清单存在未知项时不会自动归档。工作区外部文件不自动移动。升级前停止旧面板并更新所有 Agent 入口，先用 archive --dry-run 查看将移动的文件。
+
+~~~sh
+node sdkplan/cli.js archive --dry-run
+node sdkplan/cli.js plans
+node sdkplan/cli.js plans --history
+node sdkplan/cli.js history --plan 搜索优化
+node sdkplan/cli.js restore --plan 搜索优化 --reason "新输入触发旧问题" --dry-run
+node sdkplan/cli.js restore --plan 搜索优化 --reason "新输入触发旧问题"
+~~~
+
+- 默认 plans 返回当前摘要。初次建立本地摘要缓存后仅重读变化的当前文件，归档正文按标识查询。面板「历史计划」显示归档摘要，点击单份计划可查看五种视图、证据与历史，也可填写原因重新激活。单文件面板不提供归档管理。
+- 计划索引.json 保留原标识与活动文件名，archive/归档索引.json 记录归档路径、状态、时间、内容校验值和估时样本。归档文件和两个索引一起维护。重名归档自动添加数字后缀。缺失、冲突或内容变化时先核对原件，禁止覆盖。
+- 激活只追加原因和时间，不自动开工或撤销验收。未开始新一轮工作前保持已激活。用 update 执行返工，已取消的任务保留原记录，新增工作使用新任务编号。若无需返工，可执行 archive --plan 搜索优化 重新归档，仍须满足归档条件。
+- 已归档的标识保留给原计划。若默认计划已归档，创建独立目标时请指定新的 --plan 标识。显式 status 和 validate 可读取指定历史计划，更新、改名和重排须先激活。
+
 ## 分钟级估时与排期
 
 新草案的 estimateMinutes 为各任务预估执行分钟数。轻量初值为 10 分钟，标准为 5、20 分钟，完整为 10、40、15 分钟。工作区中相同场景、深度及阶段名称有至少三条已验收且有完整计时的样本时，按实际与预估比值的中位数调整，调整倍数限制为 0.5 至 2。初值不保证实际耗时。三类 Agent 在阅读需求、代码和测试后应逐项复核。可在任务详情查看估算来源。
@@ -133,7 +152,7 @@ node sdkplan/cli.js init --example fix --plan 演练 --name 缺陷修复演练
 node sdkplan/cli.js validate --file .sdkplan/plans/缺陷修复演练.json
 ```
 
-示例日期、需求、评审与证据均为模拟数据。常规启动会发现全部计划。显式 --file 仅查看指定文件，禁用新建。入口脚本以自身目录定位工具，以其父目录定位业务项目。自定义位置可用 node tools/sdkplan/cli.js doctor --root . --file plans/project.json。--file 相对调用目录解析，只作用于当前命令，--root 指向业务项目根目录，统一控制 CLI、Agent 入口和面板的工作区位置。自定义工具路径时每条命令都应指定 --root。Dashboard 监听计划目录，保存后通过本地事件流推送校验结果，多个页面共享监听。每 15 秒核对文件元数据和本地日期，补偿漏报及跨日延期变化。连接中断清空旧视图并自动重连。总览始终计算全部任务，其余视图支持筛选与详情。甘特图可缩放、横滚和沿依赖跳转。看板仅显示有任务的列，通过 CLI 移动任务。
+示例日期、需求、评审与证据均为模拟数据。常规启动仅加载当前计划，历史计划按需打开。显式 --file 仅查看指定文件，禁用新建。入口脚本以自身目录定位工具，以其父目录定位业务项目。自定义位置可用 node tools/sdkplan/cli.js doctor --root . --file plans/project.json。--file 相对调用目录解析，只作用于当前命令，--root 指向业务项目根目录，统一控制 CLI、Agent 入口和面板的工作区位置。自定义工具路径时每条命令都应指定 --root。Dashboard 监听计划目录，保存后通过本地事件流推送校验结果，多个页面共享监听。每 15 秒核对文件元数据和本地日期，补偿漏报及跨日延期变化。连接中断清空旧视图并自动重连。总览始终计算全部任务，其余视图支持筛选与详情。甘特图可缩放、横滚和沿依赖跳转。看板仅显示有任务的列，通过 CLI 移动任务。
 
 ## 更新、诊断和卸载
 

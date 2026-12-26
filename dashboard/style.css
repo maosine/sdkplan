@@ -527,3 +527,39 @@ details .line {
 [data-clock] {
   font-variant-numeric: tabular-nums;
 }
+
+#history {
+  background: transparent;
+  color: #d5e2ef;
+  border-color: #456079;
+}
+#history:hover,
+#history[aria-pressed='true'] {
+  background: #254059;
+  color: white;
+}
+#home[aria-pressed='false'] {
+  background: transparent;
+  color: #d5e2ef;
+  border-color: #456079;
+}
+#archiveInfo:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+#archiveInfo .primary {
+  margin-left: auto;
+}
+#restoreReason {
+  display: block;
+  width: 100%;
+  margin: 6px 0 14px;
+}
+@media (max-width: 900px) {
+  #newPlan {
+    grid-column: 1/-1;
+  }
+}

@@ -272,14 +272,24 @@ function detail(id) {
 document.onclick = (e) => {
   const b = e.target.closest('button')
   if (!b) return
-  if (b.id === 'home') return choose('')
+  if (b.id === 'home') return currentPlan('')
+  if (b.id === 'history' || b.id === 'backHistory') return showHistory()
+  if (b.dataset.history !== undefined) return viewHistory(data.history[Number(b.dataset.history)].id)
+  if (b.id === 'reactivate') {
+    $('#restoreTitle').textContent = archivedItem.plan.title
+    $('#restoreReason').value = ''
+    $('#restoreDialog .red').textContent = ''
+    return $('#restoreDialog').showModal()
+  }
+  if (b.id === 'cancelRestore') return $('#restoreDialog').close()
+  if (b.id === 'confirmRestore') return restore()
   if (b.id === 'newPlan') {
     document.querySelector('form .red').textContent = ''
     updateLevelGuide()
     return document.querySelector('#create').showModal()
   }
   if (b.id === 'cancel') return document.querySelector('#create').close()
-  if (b.dataset.index !== undefined) return choose(data.plans[Number(b.dataset.index)].id)
+  if (b.dataset.index !== undefined) return currentPlan(data.plans[Number(b.dataset.index)].id)
   if (b.id === 'close') return $('#detail').close()
   if (b.dataset.id) return detail(b.dataset.id)
   if (b.dataset.page) page = Number(b.dataset.page)
@@ -304,6 +314,81 @@ let data,
   active,
   first = true
 const idLabel = (id) => (id === 'default' ? '默认计划' : id)
+let historyMode = false,
+  archivedItem,
+  request = 0
+function currentPlan(id) {
+  request++
+  historyMode = false
+  archivedItem = null
+  choose(id)
+}
+function showHistory() {
+  request++
+  historyMode = true
+  archivedItem = null
+  choose('')
+}
+async function viewHistory(id) {
+  showHistory()
+  const ticket = request
+  try {
+    const res = await fetch('/history/' + encodeURIComponent(id))
+    if (!res.ok) throw Error()
+    const item = await res.json()
+    if (ticket !== request || !data.history.some((x) => x.id === id && x.archivedAt === item.archivedAt)) return
+    archivedItem = item
+    choose(id)
+  } catch {
+    if (ticket === request) $('#goal').textContent = '无法读取归档，请检查文件是否缺失或已被修改。'
+  }
+}
+async function restore() {
+  const reason = $('#restoreReason').value.trim()
+  if (!reason) return ($('#restoreDialog .red').textContent = '请输入激活原因')
+  const id = archivedItem.id
+  $('#confirmRestore').disabled = true
+  try {
+    const res = await fetch('/restore', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, reason }),
+    })
+    const result = await res.json()
+    if (!res.ok) return ($('#restoreDialog .red').textContent = result.error)
+    $('#restoreDialog').close()
+    if (data.plans.some((x) => x.id === id)) currentPlan(id)
+  } catch {
+    $('#restoreDialog .red').textContent = '操作未确认，请检查连接及当前计划'
+  } finally {
+    $('#confirmRestore').disabled = false
+  }
+}
+function archivedPortfolio() {
+  $('h1').textContent = '历史计划'
+  $('#goal').textContent = '已归档 ' + data.history.length + ' 份。打开后可查看任务、验收证据和计时记录。'
+  $('#view').innerHTML = data.history.length
+    ? '<div class="plans">' +
+      data.history
+        .map(
+          (x, i) =>
+            '<button class="panel plan" data-history="' +
+            i +
+            '">' +
+            line(esc(x.state), esc(idLabel(x.id))) +
+            '<h2>' +
+            esc(x.title) +
+            '</h2><p>' +
+            esc('.sdkplan/' + x.file) +
+            '</p>' +
+            line(esc(x.verified) + ' / ' + esc(x.total) + ' 项已验收', esc(stamp(x.archivedAt))) +
+            line('归档只读', '查看记录 →') +
+            '</button>',
+        )
+        .join('') +
+      '</div>'
+    : '<p>暂无已归档计划。</p>'
+}
 function portfolio() {
   const valid = data.plans.filter((x) => !x.error)
   const sum = (k) => valid.reduce((n, x) => n + x.metrics[k], 0)
@@ -315,20 +400,20 @@ function portfolio() {
     ['已验收', verified + ' / ' + total],
     ['阻塞任务', sum('blocked')],
   ]
-  $('h1').textContent = '全部计划'
+  $('h1').textContent = '当前计划'
   $('#goal').textContent = '汇总 ' + valid.length + ' 份有效计划，未同步的计划不计入任务统计。'
   $('#view').innerHTML =
     '<div class="stats">' +
     stats.map(([label, n]) => '<div class="stat"><span>' + label + '</span><strong>' + n + '</strong></div>').join('') +
     '</div><h2>计划列表</h2><div class="plans">' +
     data.plans
-      .map(({ id, file, plan, metrics: m, error }, index) => {
+      .map(({ id, file, plan, metrics: m, error, state }, index) => {
         if (error) return '<div class="panel red">' + esc(idLabel(id)) + ' · 数据未同步<br>' + esc(error) + '</div>'
         return (
           '<button class="panel plan" data-index="' +
           index +
           '">' +
-          line(levels[plan.level], esc(idLabel(id))) +
+          line(levels[plan.level] + ' · ' + esc(state), esc(idLabel(id))) +
           '<h2>' +
           esc(plan.title) +
           '</h2><p>' +
@@ -357,7 +442,10 @@ function choose(id, reset = true) {
     $('#status').value = $('input').value = ''
     zoom = 36
   }
-  const current = data.plans.find((x) => x.id === active)
+  const current = historyMode ? archivedItem : data.plans.find((x) => x.id === active)
+  $('#archiveInfo').hidden = !archivedItem
+  $('#history').setAttribute('aria-pressed', String(historyMode))
+  $('#home').setAttribute('aria-pressed', String(!historyMode))
   const unchanged =
     !reset &&
     p &&
@@ -369,14 +457,14 @@ function choose(id, reset = true) {
   p = current?.plan
   r = current?.metrics
   if (p) r.timing = timing(p)
-  $('#picker').value = active
+  $('#picker').value = historyMode ? '' : active
   $('#filters').style.display = 'none'
   $('nav').hidden = !p
-  $('#crumb').textContent = '工作空间 / 全部计划'
+  $('#crumb').textContent = historyMode ? '工作空间 / 历史计划' : '工作空间 / 当前计划'
   if (!p) {
     $('#detail').close()
     $('article').textContent = $('#view').textContent = $('h1').textContent = $('#goal').textContent = ''
-    if (!active) portfolio()
+    if (!active) historyMode ? archivedPortfolio() : portfolio()
     else if (data.all) {
       $('h1').textContent = idLabel(active)
       $('#goal').textContent = '数据未同步 · ' + (current?.error || '计划已移除，请选择其他计划')
@@ -400,7 +488,7 @@ function choose(id, reset = true) {
       ? '数据未同步 · ' + (current?.error || (missing ? '计划已移除' : failed + ' 份计划异常'))
       : '● 实时同步 · ' + syncedAt
 }
-$('#picker').onchange = (e) => choose(e.target.value)
+$('#picker').onchange = (e) => currentPlan(e.target.value)
 function updateLevelGuide() {
   const { scenario, level } = $('form').elements
   const recommended = scenario.selectedOptions[0].dataset.level
@@ -430,6 +518,9 @@ $('form').onsubmit = async (e) => {
     }
     $('#create').close()
     e.target.reset()
+    request++
+    historyMode = false
+    archivedItem = null
     active = result.id
     cache = null
     page = 0
@@ -453,7 +544,7 @@ stream.onmessage = (event) => {
     syncedAt = new Date().toLocaleTimeString('zh-CN')
     $('#switcher').hidden = !data.all
     $('#picker').innerHTML =
-      '<option value="">全部计划</option>' +
+      '<option value="">当前计划</option>' +
       data.plans
         .map(
           (x) =>
@@ -470,16 +561,25 @@ stream.onmessage = (event) => {
       $('#status').innerHTML =
         '<option value="">全部状态</option>' +
         data.statuses.map((x) => '<option value="' + x + '">' + labels[x] + '</option>').join('')
+    $('#history').textContent = '历史计划（' + data.history.length + '）'
     if (first) active = data.initial ?? (data.plans.length === 1 ? data.plans[0].id : '')
-    choose(active, false)
     first = false
     cache = raw
+    if (archivedItem && !data.history.some((x) => x.id === active && x.archivedAt === archivedItem.archivedAt)) {
+      $('#restoreDialog').close()
+      if (data.plans.some((x) => x.id === active)) return currentPlan(active)
+      return showHistory()
+    }
+    if (!historyMode && active && data.history.some((x) => x.id === active)) return showHistory()
+    choose(active, false)
   } catch {
     offline('请检查本地服务和计划目录')
   }
 }
 stream.onerror = () => offline('连接中断，正在自动重连')
 function offline(message) {
+  request++
+  $('#restoreDialog').close()
   p = cache = null
   $('#detail').close()
   $('#switcher').hidden = $('nav').hidden = true
@@ -490,7 +590,7 @@ function offline(message) {
 }
 
 function refreshTime() {
-  if (!cache || document.hidden) return
+  if (!cache || document.hidden || historyMode) return
   if (!p) {
     for (const el of document.querySelectorAll('[data-plan-clock]')) {
       const x = data.plans[Number(el.dataset.planClock)]
