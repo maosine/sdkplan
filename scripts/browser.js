@@ -27,7 +27,11 @@ try {
   })
   await page.goto('http://127.0.0.1:' + server.address().port)
   await page.waitForSelector('.stat')
-  assert.match(await page.innerText('.stat:last-child'), /未排期/)
+  assert.match(await page.innerText('.time-panel'), /10分/)
+  assert.match(await page.innerText('.stat:last-child'), /首次开工/)
+  await page.click('[data-page="1"]')
+  assert.match(await page.innerText('#view'), /相对排期 · 分钟/)
+  await page.click('[data-page="0"]')
   const live = JSON.parse(fs.readFileSync('examples/fix.json'))
   Object.assign(live.tasks[0], {
     status: 'Verified',
@@ -35,6 +39,21 @@ try {
     actualEnd: '2026-01-01',
     evidence: ['模拟通过'],
   })
+  const running = structuredClone(live)
+  const now = Date.now()
+  running.scheduleStart = new Date(now - 620000).toISOString()
+  Object.assign(running.tasks[0], { estimateMinutes: 10, status: 'In Progress' })
+  delete running.tasks[0].actualEnd
+  running.tasks[0].evidence = []
+  running.history.push({ at: running.scheduleStart, impact: 'T0 Ready → In Progress', reason: '计时测试' })
+  live.history = structuredClone(running.history)
+  live.history.push({ at: new Date().toISOString(), impact: 'T0 In Progress → Completed', reason: '计时测试' })
+  p.history = structuredClone(live.history)
+  fs.writeFileSync(file, JSON.stringify(running))
+  await page.waitForFunction(() => document.querySelector('#delays')?.textContent.includes('1 项超时'))
+  assert.match(await page.innerText('#delays'), /计划延期/)
+  const elapsed = await page.innerText('.time-panel')
+  await page.waitForFunction((s) => document.querySelector('.time-panel').innerText !== s, elapsed)
   const start = Date.now()
   fs.writeFileSync(file, JSON.stringify(live))
   await page.waitForFunction(() => document.querySelector('.stat strong')?.textContent === '100%')

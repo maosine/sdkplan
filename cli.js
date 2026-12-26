@@ -1,8 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { draft, kit, report, change, validate } from './lib/engine.js'
-import { catalog, planFile, checkedRead, managedPlan } from './lib/workspace.js'
+import { draft, kit, report, change, validate, reviseTime } from './lib/engine.js'
+import { calibrate, catalog, planFile, checkedRead, managedPlan } from './lib/workspace.js'
 import { register } from './lib/names.js'
 import { checkpoint } from './lib/history.js'
 import { legacy, hasLegacy, ensureWorkspace } from './lib/storage.js'
@@ -18,9 +18,18 @@ try {
     else if (a === '--dry-run') opt.dry = true
     else if (a === '--cascade') opt.cascade = true
     else if (
-      ['--plan', '--root', '--file', '--port', '--title', '--name', '--reason', '--evidence', '--example'].includes(
-        a,
-      ) &&
+      [
+        '--plan',
+        '--root',
+        '--file',
+        '--port',
+        '--at',
+        '--title',
+        '--name',
+        '--reason',
+        '--evidence',
+        '--example',
+      ].includes(a) &&
       argv.length &&
       !argv[0].startsWith('--') &&
       argv[0].trim()
@@ -34,6 +43,10 @@ try {
     workspace = path.join(root, '.sdkplan')
   if (opt.name && (!['plan', 'init', 'rename'].includes(cmd) || opt.file))
     throw Error('--name 仅用于按标识创建计划或改名')
+  const edits = ['update', 'estimate', 'schedule'].includes(cmd)
+  if (opt.at && cmd !== 'schedule') throw Error('--at 仅用于 schedule')
+  if ((cmd === 'estimate' && args.length !== 3) || (cmd === 'schedule' && args.length !== 1))
+    throw Error('请使用 estimate 任务编号 分钟数 或 schedule --at 带时区时间')
   if (cmd === 'migrate') {
     if (opt.file || opt.plan) throw Error('迁移面向整个工作区，不能指定单份计划')
     console.log(JSON.stringify(migrate(legacy, workspace, opt.dry), null, 2))
@@ -42,9 +55,10 @@ try {
   if (!opt.file && cmd !== 'help' && cmd && root === path.dirname(kit) && hasLegacy())
     throw Error('检测到旧工作区，请停止旧面板后执行 migrate --dry-run 和 migrate')
   const file = path.resolve(opt.file || planFile(opt.plan, workspace))
-  if ((cmd === 'update' || cmd === 'plan' || cmd === 'init') && file.startsWith(legacy + path.sep))
+  if ((edits || cmd === 'plan' || cmd === 'init') && file.startsWith(legacy + path.sep))
     throw Error('请使用业务项目 .sdkplan 目录，不要写入旧工具工作区')
-  if (opt.dry && !['adapter', 'init', 'plan', 'update', 'rename'].includes(cmd)) throw Error('该命令不支持 --dry-run')
+  if (opt.dry && !['adapter', 'init', 'plan', 'update', 'rename', 'estimate', 'schedule'].includes(cmd))
+    throw Error('该命令不支持 --dry-run')
   if (opt.cascade && (cmd !== 'update' || b !== 'In Progress')) throw Error('--cascade 仅用于任务返工')
   if (cmd === 'doctor' && a && !Object.hasOwn(targets, a)) throw Error('未知入口 ' + a)
   if (cmd === 'adapter' && (opt.file || opt.plan)) throw Error('入口面向整个工作区，请移除 --file 或 --plan')
@@ -121,6 +135,7 @@ try {
         name = path.basename(file, '.json')
         if (dir !== workspace) id = name
       }
+      if (!opt.example) calibrate(p, workspace)
       const target = register(workspace, id, name, p, opt.dry)
       out(opt.dry ? { preview: true, file: target, plan: p } : target)
       break
@@ -132,7 +147,10 @@ try {
       out(cmd === 'next' ? r.next : cmd === 'validate' ? { valid: true, warnings: r.warnings } : r)
       break
     }
+    case 'estimate':
+    case 'schedule':
     case 'update': {
+      const edit = () => (cmd === 'update' ? change(read(), a, b, opt) : reviseTime(read(), cmd, a, b, opt))
       if (
         !opt.file &&
         !opt.plan &&
@@ -141,14 +159,14 @@ try {
       )
         throw Error('多计划工作区请指定 --plan 标识，默认计划使用 --plan default')
       if (opt.dry) {
-        write(change(read(), a, b, opt))
+        write(edit())
         break
       }
       const lock = file + '.lock'
       const fd = fs.openSync(lock, 'wx')
       try {
         const original = fs.readFileSync(file, 'utf8')
-        write(change(read(), a, b, opt), false, original)
+        write(edit(), false, original)
       } finally {
         fs.closeSync(fd)
         fs.unlinkSync(lock)
@@ -196,7 +214,7 @@ try {
     }
     default:
       out(
-        'node sdkplan/cli.js [--plan 标识] migrate|plans|init|plan [new|existing|feature|global|fix] [L1|L2|L3] [--title 名称] [--name 中文文件名] | rename --plan 标识 --name 中文文件名 [--dry-run] | validate | status | next | update ID STATUS [--cascade] [--reason TEXT] [--evidence TEXT] | adapter install|update|remove claude|codex|deepseek [--dry-run] | doctor | dashboard [--port N] [--root DIR] [--file FILE]',
+        'node sdkplan/cli.js [--plan 标识] migrate|plans|init|plan [new|existing|feature|global|fix] [L1|L2|L3] [--title 名称] [--name 中文文件名] | rename --plan 标识 --name 中文文件名 [--dry-run] | validate | status | next | estimate ID MINUTES | schedule --at ISO_TIME | update ID STATUS [--cascade] [--reason TEXT] [--evidence TEXT] | adapter install|update|remove claude|codex|deepseek [--dry-run] | doctor | dashboard [--port N] [--root DIR] [--file FILE]',
       )
       if (cmd && cmd !== 'help') process.exitCode = 1
   }

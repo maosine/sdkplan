@@ -100,6 +100,21 @@ node sdkplan/cli.js update T0 Verified --plan default --evidence "$TEST_RESULT"
 
 TEST_RESULT 应包含真实命令、通过结果及产物路径。阻塞示例为 node sdkplan/cli.js update T0 Blocked --plan default --reason "等待接口契约"。CLI 校验字段与引用，不能证明证据真实性，需人工复核。
 
+## 分钟级估时与排期
+
+新草案的 estimateMinutes 为各任务预估执行分钟数。轻量初值为 10 分钟，标准为 5、20 分钟，完整为 10、40、15 分钟。工作区中相同场景、深度及阶段名称有至少三条已验收且有完整计时的样本时，按实际与预估比值的中位数调整，调整倍数限制为 0.5 至 2。初值不保证实际耗时。三类 Agent 在阅读需求、代码和测试后应逐项复核。可在任务详情查看估算来源。
+
+~~~sh
+node sdkplan/cli.js estimate T0 10 --plan 搜索优化 --reason "检查调用点并运行两项回归"
+node sdkplan/cli.js schedule --plan 搜索优化 --at 2027-01-02T09:00:00+08:00 --dry-run
+node sdkplan/cli.js status --plan 搜索优化
+~~~
+
+- 明确开工时间时，检查预演后去掉 --dry-run。没有明确日期时，新计划在首次进入 In Progress 且全部有效任务有估时后自动记录 scheduleStart。固定起点不会因等待或超时自动后移。重排及调整已排期估算需 --reason，已开工任务保留原估算。旧版 start/end 与 hours 兼容，estimateMinutes 优先。只有日期时不推断实际秒数。
+- status 的 timing 列出任务执行区间、暂停时间、超时、总工时、关键路径预估及预计剩余。任务按依赖并行，计划用时对并发执行区间取并集。暂停也按区间去重，可能和其他任务的执行重叠。超时合计按任务累加。取消任务退出排期，历史执行记录保留。
+- In Progress 计时，Blocked 或 Deferred 单独记暂停，完成时停止执行计时，返工接着累计。必须及时用 update 同步状态，工具不会自行判断外部等待。待验收时间不计执行时长。计划以最后一次交付判断是否延期，验收结果单独统计。缺少估算、已耗尽预算或暂缓时，剩余时间可能无法预测。
+- 浏览器根据历史时间戳按秒刷新，文件变更仍通过事件流同步。甘特图按跨度切换分钟、小时和天。没有起点时显示相对排期。CLI 和文件使用带时区的时间戳，界面按本地时区显示。
+
 ## 返工与历史保护
 
 init、plan、update 与入口安装维护支持 --dry-run。返工前先预览，确认影响后去掉 --dry-run 执行。原有验收记录会进入 history。尚未开始的下游任务退回待办，正在执行或已交付的下游任务变为阻塞，需复核后恢复。取消前先处理下游依赖。

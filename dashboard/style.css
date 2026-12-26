@@ -172,7 +172,7 @@ input {
   width: 100%;
   display: grid;
   align-items: center;
-  grid-template-columns: 78px minmax(175px, 1fr) 135px 110px 115px;
+  grid-template-columns: 78px minmax(175px, 1fr) 110px 100px minmax(145px, 0.4fr);
   gap: 10px;
   min-width: 690px;
   border: 0;
@@ -501,4 +501,29 @@ details .line {
 }
 .verdict {
   font-weight: 600;
+}
+
+.time-panel {
+  margin-bottom: 18px;
+}
+.clock-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+.clock-grid b {
+  display: block;
+  font-size: 18px;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.clock-note {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #e4eaf1;
+  color: #50637a;
+  font-size: 13px;
+}
+[data-clock] {
+  font-variant-numeric: tabular-nums;
 }

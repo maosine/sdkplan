@@ -1,3 +1,5 @@
+import { timing } from './time.js'
+import { span, stamp, timePanel, delayText, taskTime, plot } from './clock.js'
 const $ = (s) => document.querySelector(s),
   esc = (x) =>
     String(x ?? '—')
@@ -15,6 +17,7 @@ let page = 0,
 const tag = (t) => '<span class="tag ' + t.status + '">' + labels[t.status] + '</span>'
 const line = (a, b) => '<div class="line"><b>' + a + '</b><span>' + b + '</span></div>'
 const track = (x) => '<div class="track"><div style="width:' + x + '%"></div></div>'
+const timer = (t) => '<span data-clock="' + t.id + '">' + taskTime(r.timing.byId[t.id]) + '</span>'
 const card = (t) =>
   '<button class="card" data-id="' +
   t.id +
@@ -23,13 +26,12 @@ const card = (t) =>
   esc(t.title) +
   '<span>' +
   esc(t.owner) +
-  ' · ' +
-  esc(t.end) +
   '</span>' +
+  timer(t) +
   tag(t) +
   '</button>'
 const table = (ts) =>
-  '<div class="panel scroll"><div class="row"><span>编号</span>任务<span>状态</span>负责人<span>截止日期</span></div>' +
+  '<div class="panel scroll"><div class="row"><span>编号</span>任务<span>状态</span>负责人<span>执行 / 预估</span></div>' +
   ts
     .map(
       (t) =>
@@ -43,18 +45,12 @@ const table = (ts) =>
         tag(t) +
         '<span>' +
         esc(t.owner) +
-        '</span><span class="' +
-        (r.late.includes(t.id) ? 'red' : '') +
-        '">' +
-        esc(t.end) +
-        '</span></button>',
+        '</span>' +
+        timer(t) +
+        '</button>',
     )
     .join('') +
   '</div>'
-function delayText(metrics) {
-  if (!metrics.scheduled) return metrics.unscheduled ? '未排期，无法判断延期' : '无适用任务'
-  return metrics.late.length + ' 项延期' + (metrics.unscheduled ? ' · ' + metrics.unscheduled + ' 项未排期' : '')
-}
 function overview() {
   const index = new Map(p.tasks.map((t) => [t.id, t]))
   const next = r.next.map((x) => index.get(x.id))
@@ -84,7 +80,7 @@ function overview() {
     ['任务完成', r.completion + '%', r.completed + ' / ' + r.total + ' 项交付'],
     ['验收通过', r.acceptance + '%', r.verified + ' 项已验证'],
     ['需求关联', r.coverage + '%', p.requirements.length + ' 项需求 · 已有验收任务 ' + r.verifiedCoverage + '%'],
-    ['风险任务', r.blocked + ' 阻塞', delayText(r) + ' · ' + r.waiting + ' 等待依赖'],
+    ['风险任务', r.blocked + ' 阻塞', '<span id="delays">' + delayText(r) + '</span> · ' + r.waiting + ' 等待依赖'],
   ]
   return (
     '<p class="verdict">' +
@@ -93,6 +89,8 @@ function overview() {
     stats
       .map(([k, v, d]) => '<div class="stat"><span>' + k + '</span><strong>' + v + '</strong>' + d + '</div>')
       .join('') +
+    '</div><div class="panel time-panel">' +
+    timePanel(r.timing) +
     '</div><div class="split"><div class="panel"><h2>阶段进度</h2>' +
     p.phases
       .map((a) => {
@@ -106,7 +104,7 @@ function overview() {
       .map((m) =>
         line(
           '◇ ' + esc(m.title),
-          m.tasks.every((id) => index.get(id).status === 'Verified') ? '已通过' : m.due || '未排期',
+          m.tasks.every((id) => index.get(id).status === 'Verified') ? '已通过' : m.due || '待验收',
         ),
       )
       .join('') +
@@ -138,80 +136,34 @@ function overview() {
   )
 }
 function gantt(ts) {
-  const ongoing = (t) => t.actualStart && !t.actualEnd && ['In Progress', 'Blocked'].includes(t.status)
-  const dates = ts
-    .flatMap((t) => [t.start, t.end, t.actualStart, ongoing(t) ? data.day : t.actualEnd])
-    .filter(Boolean)
-    .sort()
-  if (!dates.length) return '<p>暂无排期</p>' + table(ts)
-  const day = 86400000,
-    start = Date.parse(dates[0]),
-    at = (d) => (Date.parse(d) - start) / day,
-    n = at(dates.at(-1)) + 1
-  const px = Math.min(zoom, 50000 / n),
-    step = Math.ceil(87 / px)
-  let axis = ''
-  for (let i = 0; i < n; i += step)
-    axis += '<span style="left:' + i * px + 'px">' + new Date(start + i * day).toISOString().slice(0, 10) + '</span>'
-  const row = (label, content) => '<div class="plot">' + label + '<div class="axis">' + content + '</div></div>'
-  const bar = (t, a, b, c) =>
-    !a
-      ? ''
-      : '<button data-id="' +
-        t.id +
-        '" title="' +
-        a +
-        ' — ' +
-        (b || '进行中') +
-        '" class="bar ' +
-        c +
-        '" style="left:' +
-        at(a) * px +
-        'px;width:' +
-        (at(b || a) - at(a) + 1) * px +
-        'px">' +
-        t.id +
-        '</button>'
-  return (
-    '<div class="panel">' +
-    line('计划区间 · 橙线为实际记录', '<button data-z="0.5">−</button> <button data-z="2">＋</button>') +
-    '<div class="scroll"><div style="width:' +
-    (n * px + 305) +
-    'px;--tick:' +
-    step * px +
-    'px">' +
-    row('<div class="label">任务 / 依赖</div>', axis) +
-    ts
-      .map((t) =>
-        row(
-          '<button class="label" data-id="' + t.id + '">' + t.id + ' ' + esc(t.title) + '</button>',
-          (t.start
-            ? bar(t, t.start, t.end, t.status === 'Verified' ? '' : t.status === 'Blocked' ? 'blocked' : 'pending')
-            : '<span>未排期</span>') + bar(t, t.actualStart, ongoing(t) ? data.day : t.actualEnd, 'actual'),
-        ),
-      )
-      .join('') +
-    '</div></div></div>'
-  )
+  return plot(ts, r.timing, zoom, esc) || '<p>暂无时间记录</p>' + table(ts)
 }
 function timeline(ts) {
-  const events = ts.flatMap((t) =>
-    [
-      ['开始', t.start],
-      ['截止', t.end],
-      ['实际开始', t.actualStart],
-      ['实际完成', t.actualEnd],
-    ]
-      .filter((x) => x[1] || (!t.start && x[0] === '开始'))
-      .map(([k, d]) => [d || '未排期', k, card(t)]),
-  )
+  const events = []
+  const add = (date, label, content) => {
+    if (date) events.push([Date.parse(date), date.length === 10 ? date : stamp(date), label, content])
+  }
+  for (const t of ts) {
+    const x = r.timing.byId[t.id]
+    add(x.plannedStart || t.start, '计划开始', card(t))
+    add(x.plannedEnd || t.end, '计划完成', card(t))
+    add(x.startedAt || t.actualStart, '实际开始', card(t))
+    add(x.finishedAt || t.actualEnd, '实际完成', card(t))
+    if (!x.startedAt && !x.plannedStart && !t.start && !t.actualStart)
+      events.push([
+        Infinity,
+        x.endOffset == null ? '待排期' : '起点 + ' + span(x.startOffset),
+        '预计 ' + span(x.estimateSeconds),
+        card(t),
+      ])
+  }
   for (const m of p.milestones)
-    if (m.tasks.some((id) => ts.some((t) => t.id === id))) events.push([m.due || '未排期', '里程碑', esc(m.title)])
+    if (m.tasks.some((id) => ts.some((t) => t.id === id))) add(m.due, '里程碑', esc(m.title))
   return (
     '<div class="panel">' +
     events
-      .sort(([a], [b]) => (a > b ? 1 : a < b ? -1 : 0))
-      .map(([d, k, x]) => '<div class="event"><b>' + d + ' · ' + k + '</b><div>' + x + '</div></div>')
+      .sort(([a], [b]) => a - b)
+      .map(([, d, k, x]) => '<div class="event"><b>' + d + ' · ' + k + '</b><div>' + x + '</div></div>')
       .join('') +
     '</div>'
   )
@@ -264,6 +216,7 @@ function detail(id) {
   const t = p.tasks.find((t) => t.id === id)
   if (!t) return $('#detail').close()
   selected = id
+  const x = r.timing.byId[t.id]
   $('article').innerHTML =
     '<h2>' +
     t.id +
@@ -271,12 +224,38 @@ function detail(id) {
     esc(t.title) +
     '</h2>' +
     tag(t) +
+    '<p>执行 / 预估　' +
+    timer(t) +
+    '</p><p>暂停累计　<span data-pause="' +
+    t.id +
+    '">' +
+    span(x.pausedSeconds) +
+    '</span></p>' +
     [
       ['负责人', t.owner],
       ['优先级', priorities[t.priority]],
-      ['计划日期', t.start ? t.start + ' 至 ' + t.end : '未排期'],
-      ['实际日期', t.actualStart ? t.actualStart + ' 至 ' + (t.actualEnd || '尚未完成') : '未开始'],
-      ['预估工时', t.hours],
+      [
+        '预估来源',
+        { template: '模板参考，待结合任务复核', history: '历史样本校准', agent: '任务单独估算' }[t.estimateSource] ||
+          (x.estimateSeconds == null ? '待评估' : '计划文件'),
+      ],
+      [
+        '计划区间',
+        x.plannedEnd
+          ? stamp(x.plannedStart) + ' 至 ' + stamp(x.plannedEnd)
+          : t.start
+            ? t.start + ' 至 ' + t.end
+            : '未设置',
+      ],
+      [
+        '实际区间',
+        x.startedAt
+          ? stamp(x.startedAt) + ' 至 ' + (x.finishedAt ? stamp(x.finishedAt) : '尚未完成')
+          : t.actualStart
+            ? t.actualStart + ' 至 ' + (t.actualEnd || '尚未完成')
+            : '未开始',
+      ],
+
       ['不确定性', t.uncertainty],
       ['需求', p.requirements.filter((a) => t.requirements.includes(a.id)).map((a) => a.title + ' · ' + a.source)],
       ['验收标准', t.acceptance],
@@ -359,7 +338,10 @@ function portfolio() {
           '</p>' +
           line((m.passed ? '已通过 · ' : '任务验收率 ') + m.acceptance + '%', m.verified + ' / ' + m.total + ' 项') +
           track(m.acceptance) +
-          line(m.blocked + ' 项阻塞 · ' + delayText(m), '查看计划 →') +
+          line(
+            m.blocked + ' 项阻塞 · <span data-plan-clock="' + index + '">' + delayText(m) + '</span>',
+            '查看计划 →',
+          ) +
           '</button>'
         )
       })
@@ -386,6 +368,7 @@ function choose(id, reset = true) {
   renderedDay = data.day
   p = current?.plan
   r = current?.metrics
+  if (p) r.timing = timing(p)
   $('#picker').value = active
   $('#filters').style.display = 'none'
   $('nav').hidden = !p
@@ -505,3 +488,30 @@ function offline(message) {
   $('#sync').className = 'red'
   $('#sync').textContent = '数据未同步 · ' + message
 }
+
+function refreshTime() {
+  if (!cache || document.hidden) return
+  if (!p) {
+    for (const el of document.querySelectorAll('[data-plan-clock]')) {
+      const x = data.plans[Number(el.dataset.planClock)]
+      if (x?.plan) el.textContent = delayText({ ...x.metrics, timing: timing(x.plan) })
+    }
+    return
+  }
+  const c = (r.timing = timing(p))
+  if ($('.time-panel')) $('.time-panel').innerHTML = timePanel(c)
+  if ($('#delays')) $('#delays').textContent = delayText(r)
+  for (const el of document.querySelectorAll('[data-clock]')) {
+    const x = c.byId[el.dataset.clock]
+    if (x) el.textContent = taskTime(x)
+  }
+  const paused = $('#detail [data-pause]')
+  if (paused && c.byId[paused.dataset.pause]) paused.textContent = span(c.byId[paused.dataset.pause].pausedSeconds)
+  if (page === 1 && p.tasks.some((t) => t.status === 'In Progress') && !$('#view').contains(document.activeElement)) {
+    const left = $('#view .scroll')?.scrollLeft
+    render()
+    if (left && $('#view .scroll')) $('#view .scroll').scrollLeft = left
+  }
+}
+setInterval(refreshTime, 1000)
+document.addEventListener('visibilitychange', refreshTime)
