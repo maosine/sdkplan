@@ -125,26 +125,33 @@ export function plot(ts, c, zoom, esc, labels, width) {
   }).join('')
   const bar = (t, [a, b, type]) => {
     const text =
-      type === 'dates'
+      labels[t.status] +
+      ' · ' +
+      (type === 'dates'
         ? '仅日期记录 ' + t.actualStart + (t.actualEnd ? ' 至 ' + t.actualEnd : ' 开工')
-        : (type === 'actual' ? '实际执行 ' : '计划 ') + title(a) + ' — ' + title(b)
+        : (type === 'actual' ? '实际执行 ' : '计划 ') + title(a) + ' — ' + title(b))
     return `<button data-id="${t.id}" aria-label="${esc(t.title)} ${text}" title="${text}" class="bar ${type}" style="left:${(100 * (a - min)) / range}%;width:${(100 * (b - a)) / range}%"></button>`
   }
   const body = rows
     .map(({ t, x, bars }) => {
       const name = esc(t.id + ' ' + t.title)
-      return `<div class="plot">
- <button class="label" data-id="${t.id}" title="${name}"><b>${name}</b><span>${labels[t.status]} · ${taskTime(x)}</span></button>
- <div class="axis">${bars.map((b) => bar(t, b)).join('') || '<span>未排期</span>'}</div></div>`
+      return `<div class="plot" data-state="${t.status}">
+ <button class="label" data-id="${t.id}" title="${name} · ${labels[t.status]} · ${taskTime(x)}"><b>${name}</b><span class="task-meta"><span class="state-label">${labels[t.status]}</span><span class="task-duration">${taskTime(x)}</span></span></button>
+ <div class="axis">${bars.map((b) => bar(t, b)).join('') || (t.status === 'Cancelled' ? '<span>已取消</span>' : '<span>未排期</span>')}</div></div>`
     })
+    .join('')
+  const states = new Set(rows.map(({ t }) => t.status))
+  const key = Object.keys(labels)
+    .filter((state) => states.has(state))
+    .map((state) => `<span data-state="${state}">${labels[state]}</span>`)
     .join('')
   const dates = rows.some((row) => row.bars.some((b) => b[2] === 'dates'))
   return `<div class="panel gantt">
  <div class="line"><b>${relative ? '相对排期' : '任务排期 · ' + new Date(min).toLocaleDateString('zh-CN')} · ${unit}</b>
  <div><button data-z="0.5" aria-label="缩小" ${zoom === 1 ? 'disabled' : ''}>−</button> <button data-z="fit">适应窗口</button> <button data-z="2" aria-label="放大" ${zoom === 64 ? 'disabled' : ''}>＋</button></div></div>
- <div class="legend"><span class="planned">计划区间</span><span class="actual">实际执行</span>${dates ? '<span class="dates">仅日期记录，耗时未知</span>' : ''}</div>
+ <div class="legend"><b>任务状态</b>${key}<span class="actual">实际执行</span>${dates ? '<span class="dates">仅日期记录，耗时未知</span>' : ''}</div>
  <div class="scroll" style="--label:${labelWidth}px;--tick:${100 / ticks}%">
  <div class="chart" style="width:calc(var(--label) + (100% - var(--label)) * ${zoom})">
- <div class="plot"><b class="label">任务 · 执行 / 预估</b><div class="axis">${axis}</div></div>
+ <div class="plot"><b class="label">状态 · 执行 / 预估</b><div class="axis">${axis}</div></div>
  ${body}</div></div></div>`
 }

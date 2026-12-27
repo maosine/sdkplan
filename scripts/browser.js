@@ -235,6 +235,48 @@ try {
   await page.waitForSelector('#sync.red')
   await page.waitForSelector('#sync:not(.red)')
   assert.equal(await page.innerText('h1'), '改名后同步')
+  const sample = JSON.parse(fs.readFileSync('examples/fix.json'))
+  sample.title = '任务状态演示'
+  const states = ['Backlog', 'Ready', 'In Progress', 'Blocked', 'Completed', 'Verified', 'Deferred', 'Cancelled']
+  const names = [
+    '确认接口范围',
+    '准备测试数据',
+    '实现输入校验',
+    '对接查询服务',
+    '检查空白输入',
+    '校对搜索结果',
+    '扩展筛选条件',
+    '旧版兼容',
+  ]
+  sample.tasks = states.map((status, i) => {
+    const t = { ...sample.tasks[0], id: 'T' + i, title: names[i], status }
+    if (['In Progress', 'Verified', 'Completed'].includes(status)) t.actualStart = t.start
+    if (['Verified', 'Completed'].includes(status)) t.actualEnd = t.end
+    if (status === 'Verified') t.evidence = ['示例检查已通过']
+    if (status === 'Blocked') t.blocker = '等待接口'
+    if (['Deferred', 'Cancelled'].includes(status)) t.reason = '范围调整'
+    return t
+  })
+  fs.writeFileSync(path.join(dir, 'plans', '状态演示.json'), JSON.stringify(sample))
+  await page.click('#home')
+  await page.locator('.plan').filter({ hasText: sample.title }).click()
+  await page.click('[data-page="1"]')
+  const statuses = ['待办', '待开始', '进行中', '已阻塞', '待验收', '已验收', '已暂缓', '已取消']
+  assert.deepEqual(await page.locator('.state-label').allTextContents(), statuses)
+  assert.deepEqual(await page.locator('.legend [data-state]').allTextContents(), statuses)
+  const styles = await page.locator('.bar.planned').evaluateAll((bars) =>
+    bars.map((b) => {
+      const key = document.querySelector('.legend [data-state="' + b.closest('[data-state]').dataset.state + '"]')
+      const paint = (s) => [s.backgroundColor, s.backgroundImage, s.boxShadow].join('/')
+      return [paint(getComputedStyle(b)), paint(getComputedStyle(key, '::before'))]
+    }),
+  )
+  assert.equal(new Set(styles.map(([paint]) => paint)).size, 7)
+  for (const [paint, legend] of styles) assert.equal(paint, legend)
+  await page.selectOption('#status', 'Completed')
+  assert.deepEqual(await page.locator('.legend [data-state]').allTextContents(), ['待验收'])
+  assert.match(await page.locator('.bar.planned').getAttribute('aria-label'), /待验收/)
+  console.log('八种状态标签、计划条与图例一致，筛选通过')
   assert.deepEqual(errors, [])
   console.log('3 views, zoom, detail, search, invalidation and recovery OK')
 } finally {

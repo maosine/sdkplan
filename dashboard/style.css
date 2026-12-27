@@ -225,7 +225,6 @@ input {
 }
 .legend {
   display: flex;
-  gap: 16px;
   margin: 12px 0;
   font-size: 12px;
 }
@@ -296,18 +295,109 @@ input {
   outline: 2px solid currentColor;
   outline-offset: -2px;
 }
-.bar.actual,
 .bar.dates {
   height: 10px;
   top: 39px;
 }
-.bar.actual,
-.legend .actual::before {
-  background: #cf8a3e;
+.gantt {
+  --task-muted: var(--muted-foreground, #65758b);
+  --task-running: var(--info, #365ec1);
+  --task-review: var(--warning, #cf8a3e);
+  --task-verified: var(--success, #136a63);
+  --task-blocked: var(--destructive, #b53e36);
+  --task-actual: var(--foreground, #192942);
+}
+.gantt [data-state] {
+  --tone: var(--task-muted);
+  --fill: var(--tone);
+}
+.gantt [data-state='Verified'] {
+  --tone: var(--task-verified);
+}
+.gantt [data-state='Completed'] {
+  --tone: var(--task-review);
+}
+.gantt [data-state='In Progress'] {
+  --tone: var(--task-running);
+}
+.gantt [data-state='Blocked'] {
+  --tone: var(--task-blocked);
+}
+.gantt [data-state='Ready'] {
+  --tone: var(--task-running);
+  --fill: transparent;
+  --edge: inset 0 0 0 2px var(--tone);
+}
+.gantt [data-state='Backlog'] {
+  --fill: color-mix(in srgb, var(--tone) 22%, transparent);
+  --edge: inset 0 0 0 1px var(--tone);
+}
+.gantt [data-state='Deferred'] {
+  --fill: repeating-linear-gradient(120deg, var(--tone) 0 3px, transparent 3px 6px);
+}
+.gantt [data-state='Cancelled'] {
+  --fill: linear-gradient(transparent 40%, var(--tone) 40% 60%, transparent 60%);
 }
 .bar.planned,
-.legend .planned::before {
-  background: #6983b5;
+.legend [data-state]::before {
+  background: var(--fill);
+  box-shadow: var(--edge, none);
+}
+.gantt .state-label {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  color: var(--task-actual);
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  padding: 1px 6px;
+  border-radius: 5px;
+  margin: 0 6px 0 0;
+  font-weight: 600;
+}
+.state-label::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+.label .task-meta {
+  display: flex;
+  align-items: center;
+}
+.task-meta .task-duration {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .plot:not(:first-child) {
+    height: 88px;
+  }
+  .label .task-meta {
+    display: block;
+  }
+  .task-meta .task-duration {
+    margin-top: 2px;
+  }
+}
+.legend {
+  align-items: center;
+  gap: 8px 16px;
+}
+.legend [data-state]::before {
+  height: 12px;
+  vertical-align: middle;
+}
+.bar.actual,
+.legend .actual::before {
+  background: var(--task-actual);
+  height: 5px;
+}
+.bar.actual {
+  top: 42px;
+}
+.legend .actual::before {
+  vertical-align: middle;
 }
 .bar.dates,
 .legend .dates::before {
