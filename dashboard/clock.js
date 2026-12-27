@@ -73,29 +73,23 @@ export function taskTime(x) {
     (x.overtimeSeconds ? ' · 超时 ' + span(x.overtimeSeconds) : '')
   )
 }
-export function plot(ts, c, zoom, esc) {
-  const day = 86400000,
-    now = Date.now()
-  const relative =
-    ts.some((t) => c.byId[t.id].endOffset != null) &&
-    !ts.some((t) => t.start || t.actualStart || c.byId[t.id].plannedStart)
+// Calendar dates describe inclusive days. Only logged runs describe elapsed time.
+function calendar(from, to) {
+  const end = new Date((to || from) + 'T00:00:00')
+  end.setDate(end.getDate() + 1)
+  return [Date.parse(from + 'T00:00:00'), end.getTime()]
+}
+export function plot(ts, c, zoom, esc, labels, width) {
+  const relative = !ts.some((t) => t.start || t.actualStart || c.byId[t.id].plannedStart || c.byId[t.id].runs.length)
   const rows = ts.map((t) => {
-    const x = c.byId[t.id]
-    const bars = []
-    const status = t.status === 'Verified' ? '' : t.status === 'Blocked' ? 'blocked' : 'pending'
-    if (x.plannedEnd) bars.push([Date.parse(x.plannedStart), Date.parse(x.plannedEnd), status])
-    else if (t.start) bars.push([Date.parse(t.start + 'T00:00:00'), Date.parse(t.end + 'T23:59:59') + 1000, status])
-    else if (relative && x.endOffset != null) bars.push([x.startOffset * 1000, x.endOffset * 1000, status])
-    for (const [a, b] of x.runs) bars.push([a, b, 'actual'])
-    if (!x.runs.length && t.actualStart) {
-      const a = Date.parse(t.actualStart + 'T00:00:00')
-      bars.push([
-        a,
-        t.actualEnd ? Date.parse(t.actualEnd + 'T23:59:59') + 1000 : t.status === 'In Progress' ? now : a,
-        'actual',
-      ])
-    }
-    return { t, bars }
+    const x = c.byId[t.id],
+      bars = []
+    if (x.plannedEnd) bars.push([Date.parse(x.plannedStart), Date.parse(x.plannedEnd), 'planned'])
+    else if (t.start && t.status !== 'Cancelled') bars.push([...calendar(t.start, t.end), 'planned'])
+    else if (relative && x.endOffset != null) bars.push([x.startOffset * 1000, x.endOffset * 1000, 'planned'])
+    for (const run of x.runs) bars.push([...run, 'actual'])
+    if (!x.runs.length && t.actualStart) bars.push([...calendar(t.actualStart, t.actualEnd), 'dates'])
+    return { t, x, bars }
   })
   let min = Infinity,
     max = -Infinity
@@ -104,63 +98,53 @@ export function plot(ts, c, zoom, esc) {
       min = Math.min(min, a)
       max = Math.max(max, b)
     }
-  if (!isFinite(min)) return ''
-  const range = Math.max(60000, max - min)
-  const unit = range <= 120 * 60000 ? 60000 : range <= 72 * 3600000 ? 3600000 : day
-  const px = Math.min(zoom, (50000 * unit) / range)
-  const step = Math.ceil(105 / px) * unit
-  const left = (a) => ((a - min) / unit) * px
-  const title = (a) => (relative ? '起点 + ' + span(Math.floor(a / 1000)) : stamp(a))
-  const axisLabel = (a) =>
-    relative
-      ? title(a)
-      : new Date(a).toLocaleString(
-          'zh-CN',
-          unit === day
-            ? { year: 'numeric', month: '2-digit', day: '2-digit' }
-            : { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false },
-        )
-  let axis = ''
-  for (let a = min; a < max; a += step) axis += '<span style="left:' + left(a) + 'px">' + axisLabel(a) + '</span>'
-  const row = (label, content) => '<div class="plot">' + label + '<div class="axis">' + content + '</div></div>'
-  const bar = (t, [a, b, style]) =>
-    '<button data-id="' +
-    t.id +
-    '" title="' +
-    (style === 'actual' ? '实际 ' : '计划 ') +
-    title(a) +
-    ' — ' +
-    title(b) +
-    '" class="bar ' +
-    style +
-    '" style="left:' +
-    left(a) +
-    'px;width:' +
-    Math.max(5, left(b) - left(a)) +
-    'px">' +
-    t.id +
-    '</button>'
-  return (
-    '<div class="panel">' +
-    '<div class="line"><b>' +
-    (relative ? '相对排期' : '计划区间 · 橙线为实际执行') +
-    ' · ' +
-    (unit === day ? '天' : unit === 60000 ? '分钟' : '小时') +
-    '</b><div><button data-z="0.5" aria-label="缩小">−</button> <button data-z="2" aria-label="放大">＋</button></div></div>' +
-    '<div class="scroll"><div style="width:' +
-    ((range / unit) * px + 330) +
-    'px;--tick:' +
-    (step / unit) * px +
-    'px">' +
-    row('<div class="label">任务 / 依赖</div>', axis) +
-    rows
-      .map(({ t, bars }) =>
-        row(
-          '<button class="label" data-id="' + t.id + '">' + t.id + ' ' + esc(t.title) + '</button>',
-          bars.map((b) => bar(t, b)).join('') || '<span>暂无区间</span>',
-        ),
-      )
-      .join('') +
-    '</div></div></div>'
-  )
+  if (!Number.isFinite(min)) return ''
+  const range = Math.max(1000, max - min)
+  const unit = range < 60000 ? '秒' : range <= 3600000 * 12 ? '分钟' : range <= 3600000 * 72 ? '小时' : '天'
+  const title = (a) => (relative ? '起点 + ' + span(Math.round(a / 1000)) : stamp(a))
+  const labelWidth = width < 600 ? 135 : Math.min(320, Math.round(width * 0.32))
+  const space = Math.max(180, width - labelWidth - 50)
+  let ticks = Math.max(1, Math.min(Math.floor(range / 1000), Math.floor((space * zoom) / 145)))
+  if (relative && range % 60000 === 0 && range / ticks >= 60000) {
+    while (ticks > 1 && range % (ticks * 60000) !== 0 && ticks > (space * zoom) / 260) ticks--
+  }
+  const step = range / ticks
+  const short = (a) => {
+    if (relative) return '+' + span(Math.round(a / 1000))
+    const d = new Date(a)
+    const time = d.toTimeString().slice(0, step < 60000 ? 8 : 5)
+    return (
+      (new Date(min).toDateString() === new Date(max).toDateString()
+        ? ''
+        : d.getMonth() + 1 + '/' + d.getDate() + ' ') + time
+    )
+  }
+  const axis = Array.from({ length: ticks + 1 }, (_, i) => {
+    const a = min + i * step
+    return `<span title="${title(a)}" style="left:${(100 * i) / ticks}%;transform:translateX(-${i === 0 ? 0 : i === ticks ? 100 : 50}%)">${short(a)}</span>`
+  }).join('')
+  const bar = (t, [a, b, type]) => {
+    const text =
+      type === 'dates'
+        ? '仅日期记录 ' + t.actualStart + (t.actualEnd ? ' 至 ' + t.actualEnd : ' 开工')
+        : (type === 'actual' ? '实际执行 ' : '计划 ') + title(a) + ' — ' + title(b)
+    return `<button data-id="${t.id}" aria-label="${esc(t.title)} ${text}" title="${text}" class="bar ${type}" style="left:${(100 * (a - min)) / range}%;width:${(100 * (b - a)) / range}%"></button>`
+  }
+  const body = rows
+    .map(({ t, x, bars }) => {
+      const name = esc(t.id + ' ' + t.title)
+      return `<div class="plot">
+ <button class="label" data-id="${t.id}" title="${name}"><b>${name}</b><span>${labels[t.status]} · ${taskTime(x)}</span></button>
+ <div class="axis">${bars.map((b) => bar(t, b)).join('') || '<span>未排期</span>'}</div></div>`
+    })
+    .join('')
+  const dates = rows.some((row) => row.bars.some((b) => b[2] === 'dates'))
+  return `<div class="panel gantt">
+ <div class="line"><b>${relative ? '相对排期' : '任务排期 · ' + new Date(min).toLocaleDateString('zh-CN')} · ${unit}</b>
+ <div><button data-z="0.5" aria-label="缩小" ${zoom === 1 ? 'disabled' : ''}>−</button> <button data-z="fit">适应窗口</button> <button data-z="2" aria-label="放大" ${zoom === 64 ? 'disabled' : ''}>＋</button></div></div>
+ <div class="legend"><span class="planned">计划区间</span><span class="actual">实际执行</span>${dates ? '<span class="dates">仅日期记录，耗时未知</span>' : ''}</div>
+ <div class="scroll" style="--label:${labelWidth}px;--tick:${100 / ticks}%">
+ <div class="chart" style="width:calc(var(--label) + (100% - var(--label)) * ${zoom})">
+ <div class="plot"><b class="label">任务 · 执行 / 预估</b><div class="axis">${axis}</div></div>
+ ${body}</div></div></div>`
 }

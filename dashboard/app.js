@@ -7,9 +7,9 @@ const $ = (s) => document.querySelector(s),
       .replaceAll('<', '&lt;')
       .replaceAll('>', '&gt;')
       .replaceAll('"', '&quot;')
-const views = ['计划总览', '甘特图', '看板', '时间线', '任务列表']
+const views = ['计划总览', '甘特图', '任务列表']
 let page = 0,
-  zoom = 36,
+  zoom = 1,
   p,
   r,
   cache,
@@ -18,18 +18,6 @@ const tag = (t) => '<span class="tag ' + t.status + '">' + labels[t.status] + '<
 const line = (a, b) => '<div class="line"><b>' + a + '</b><span>' + b + '</span></div>'
 const track = (x) => '<div class="track"><div style="width:' + x + '%"></div></div>'
 const timer = (t) => '<span data-clock="' + t.id + '">' + taskTime(r.timing.byId[t.id]) + '</span>'
-const card = (t) =>
-  '<button class="card" data-id="' +
-  t.id +
-  '">' +
-  line(t.id, priorities[t.priority]) +
-  esc(t.title) +
-  '<span>' +
-  esc(t.owner) +
-  '</span>' +
-  timer(t) +
-  tag(t) +
-  '</button>'
 const table = (ts) =>
   '<div class="panel scroll"><div class="row"><span>编号</span>任务<span>状态</span>负责人<span>执行 / 预估</span></div>' +
   ts
@@ -136,36 +124,23 @@ function overview() {
   )
 }
 function gantt(ts) {
-  return plot(ts, r.timing, zoom, esc) || '<p>暂无时间记录</p>' + table(ts)
-}
-function timeline(ts) {
-  const events = []
-  const add = (date, label, content) => {
-    if (date) events.push([Date.parse(date), date.length === 10 ? date : stamp(date), label, content])
-  }
-  for (const t of ts) {
-    const x = r.timing.byId[t.id]
-    add(x.plannedStart || t.start, '计划开始', card(t))
-    add(x.plannedEnd || t.end, '计划完成', card(t))
-    add(x.startedAt || t.actualStart, '实际开始', card(t))
-    add(x.finishedAt || t.actualEnd, '实际完成', card(t))
-    if (!x.startedAt && !x.plannedStart && !t.start && !t.actualStart)
-      events.push([
-        Infinity,
-        x.endOffset == null ? '待排期' : '起点 + ' + span(x.startOffset),
-        '预计 ' + span(x.estimateSeconds),
-        card(t),
-      ])
-  }
-  for (const m of p.milestones)
-    if (m.tasks.some((id) => ts.some((t) => t.id === id))) add(m.due, '里程碑', esc(m.title))
-  return (
-    '<div class="panel">' +
-    events
-      .sort(([a], [b]) => a - b)
-      .map(([, d, k, x]) => '<div class="event"><b>' + d + ' · ' + k + '</b><div>' + x + '</div></div>')
-      .join('') +
+  const progress = (name, n, percent) =>
+    `<div><b>${name} ${percent}%</b> <span>${n} / ${r.total} 项</span>${track(percent)}</div>`
+  const header =
+    '<div class="gantt-progress">' +
+    progress('全计划交付', r.completed, r.completion) +
+    progress('验收通过', r.verified, r.acceptance) +
     '</div>'
+  return (
+    header +
+    (plot(ts, r.timing, zoom, esc, labels, $('#view').clientWidth) || '<p>暂无排期或实际执行记录</p>' + table(ts))
+  )
+}
+function filteredTasks() {
+  return p.tasks.filter(
+    (t) =>
+      (!$('#status').value || t.status === $('#status').value) &&
+      [t.id, t.title, t.owner].join(' ').toLowerCase().includes($('input').value.toLowerCase()),
   )
 }
 function render() {
@@ -177,7 +152,7 @@ function render() {
         '" class="' +
         (page === i ? 'active' : '') +
         '"><b>' +
-        ['◫', '▤', '▥', '◷', '☷'][i] +
+        ['◫', '▤', '☷'][i] +
         '</b>' +
         v +
         '</button>',
@@ -188,29 +163,8 @@ function render() {
   $('h1').textContent = p.title
   $('#goal').textContent = levels[p.level] + ' · ' + p.goal
   $('#filters').style.display = page ? 'flex' : 'none'
-  const ts = p.tasks.filter(
-    (t) =>
-      (!$('#status').value || t.status === $('#status').value) &&
-      [t.id, t.title, t.owner].join(' ').toLowerCase().includes($('input').value.toLowerCase()),
-  )
-  $('#view').innerHTML = !page
-    ? overview()
-    : !ts.length
-      ? '<p>没有匹配的任务</p>'
-      : page === 1
-        ? gantt(ts)
-        : page === 2
-          ? '<div class="board">' +
-            [...new Set(ts.map((t) => t.status))]
-              .map((s) => {
-                const items = ts.filter((t) => t.status === s)
-                return '<div class="lane">' + line(labels[s], items.length) + items.map(card).join('') + '</div>'
-              })
-              .join('') +
-            '</div>'
-          : page === 3
-            ? timeline(ts)
-            : table(ts)
+  const ts = filteredTasks()
+  $('#view').innerHTML = !page ? overview() : !ts.length ? '<p>没有匹配的任务</p>' : page === 1 ? gantt(ts) : table(ts)
 }
 function detail(id) {
   const t = p.tasks.find((t) => t.id === id)
@@ -293,7 +247,7 @@ document.onclick = (e) => {
   if (b.id === 'close') return $('#detail').close()
   if (b.dataset.id) return detail(b.dataset.id)
   if (b.dataset.page) page = Number(b.dataset.page)
-  if (b.dataset.z) zoom = Math.max(2, Math.min(144, zoom * Number(b.dataset.z)))
+  if (b.dataset.z) zoom = b.dataset.z === 'fit' ? 1 : Math.max(1, Math.min(64, zoom * Number(b.dataset.z)))
   if (b.id === 'reset') $('input').value = $('#status').value = ''
   render()
 }
@@ -416,7 +370,7 @@ function choose(id, reset = true) {
     page = 0
     $('#detail').close()
     $('#status').value = $('input').value = ''
-    zoom = 36
+    zoom = 1
   }
   const current = historyMode ? archivedItem : data.plans.find((x) => x.id === active)
   $('#archiveInfo').hidden = !archivedItem
@@ -446,12 +400,12 @@ function choose(id, reset = true) {
       $('#goal').textContent = '数据未同步 · ' + (current?.error || '计划已移除，请选择其他计划')
     }
   } else if (!unchanged) {
-    const scroll = $('#view .scroll, #view .board')?.scrollLeft
+    const scroll = $('#view .scroll')?.scrollLeft
     const expanded = [...document.querySelectorAll('#view details[open]')].map((el) =>
       el.querySelector('summary').textContent.slice(0, 4),
     )
     render()
-    if (scroll && $('#view .scroll, #view .board')) $('#view .scroll, #view .board').scrollLeft = scroll
+    if (scroll && $('#view .scroll')) $('#view .scroll').scrollLeft = scroll
     for (const el of document.querySelectorAll('#view details'))
       el.open = expanded.includes(el.querySelector('summary').textContent.slice(0, 4))
     if ($('#detail').open) detail(selected)
@@ -587,11 +541,26 @@ function refreshTime() {
   }
   const paused = $('#detail [data-pause]')
   if (paused && c.byId[paused.dataset.pause]) paused.textContent = span(c.byId[paused.dataset.pause].pausedSeconds)
-  if (page === 1 && p.tasks.some((t) => t.status === 'In Progress') && !$('#view').contains(document.activeElement)) {
-    const left = $('#view .scroll')?.scrollLeft
-    render()
-    if (left && $('#view .scroll')) $('#view .scroll').scrollLeft = left
+  if (page === 1 && p.tasks.some((t) => t.status === 'In Progress')) redrawChart()
+}
+function redrawChart() {
+  if (p && page === 1 && $('#view .chart')) {
+    const old = $('#view .scroll')
+    const index = [...old.querySelectorAll('button')].indexOf(document.activeElement)
+    const left = old.scrollLeft
+    const ts = filteredTasks()
+    const temp = document.createElement('template')
+    temp.innerHTML = plot(ts, r.timing, zoom, esc, labels, $('#view').clientWidth)
+    const next = temp.content.querySelector('.scroll')
+    if (!next) return
+    $('.gantt .line b').textContent = temp.content.querySelector('.line b').textContent
+    if (!old.isEqualNode(next)) {
+      old.replaceWith(next)
+      next.scrollLeft = left
+      if (index >= 0) next.querySelectorAll('button')[index]?.focus({ preventScroll: true })
+    }
   }
 }
+window.addEventListener('resize', redrawChart)
 setInterval(refreshTime, 1000)
 document.addEventListener('visibilitychange', refreshTime)

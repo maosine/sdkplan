@@ -30,8 +30,40 @@ try {
   await page.waitForSelector('.stat')
   assert.match(await page.innerText('.time-panel'), /10分/)
   assert.match(await page.innerText('.stat:last-child'), /首次开工/)
+  assert.equal(await page.locator('nav button').count(), 3)
+  assert.doesNotMatch(await page.innerText('nav'), /看板|时间线/)
   await page.click('[data-page="1"]')
+  for (const width of [1600, 1024, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.waitForFunction(
+      () => Math.abs(document.querySelector('.bar').clientWidth - document.querySelector('.axis').clientWidth) < 2,
+    )
+    await page.waitForFunction(() => {
+      const el = document.querySelector('.scroll')
+      return el.scrollWidth <= el.clientWidth + 1
+    })
+  }
+  await page.setViewportSize({ width: 1280, height: 720 })
   assert.match(await page.innerText('#view'), /相对排期 · 分钟/)
+  const longPlan = structuredClone(p)
+  longPlan.tasks[0].estimateMinutes = 250
+  fs.writeFileSync(file, JSON.stringify(longPlan))
+  await page.getByText('+4小时10分钟', { exact: true }).waitFor()
+  assert.ok(
+    await page.locator('.bar.planned').evaluate((el) => Math.abs(el.clientWidth - el.parentElement.clientWidth) < 2),
+  )
+  const dayOnly = JSON.parse(fs.readFileSync('examples/fix.json'))
+  Object.assign(dayOnly.tasks[0], {
+    status: 'In Progress',
+    actualStart: '2026-01-01',
+    owner: '测试',
+    uncertainty: '无',
+    acceptance: '核对图表',
+    tests: ['浏览器测试'],
+  })
+  fs.writeFileSync(file, JSON.stringify(dayOnly))
+  await page.waitForSelector('.bar.dates')
+  assert.equal(await page.locator('.bar.actual').count(), 0)
   await page.click('[data-page="0"]')
   const live = JSON.parse(fs.readFileSync('examples/fix.json'))
   Object.assign(live.tasks[0], {
@@ -56,6 +88,13 @@ try {
   assert.match(await page.innerText('#delays'), /计划延期/)
   const elapsed = await page.innerText('.time-panel')
   await page.waitForFunction((s) => document.querySelector('.time-panel').innerText !== s, elapsed)
+  await page.click('[data-page="1"]')
+  assert.match(await page.innerText('.gantt-progress'), /全计划交付 0%/)
+  assert.equal(await page.locator('.bar.actual').count(), 1)
+  assert.ok(
+    (await page.locator('.bar.actual').boundingBox()).width > (await page.locator('.bar.planned').boundingBox()).width,
+  )
+  await page.click('[data-page="0"]')
   const start = Date.now()
   fs.writeFileSync(file, JSON.stringify(live))
   await page.waitForSelector('[data-history]')
@@ -69,6 +108,8 @@ try {
   assert.match(await page.innerText('.split'), /1 \/ 1 已验收/)
   assert.match(await page.innerText('.split'), /已通过/)
   assert.equal(await page.locator('.row[data-id]').count(), 0)
+  await page.click('[data-page="1"]')
+  assert.match(await page.innerText('.gantt-progress'), /验收通过 100%/)
   await page.click('#reactivate')
   await page.fill('#restoreReason', '需重新核查')
   await page.click('#confirmRestore')
@@ -89,13 +130,15 @@ try {
   p.tasks.push({ ...p.tasks[0], id: 'T1', title: '第二项', requirements: ['R9'] })
   fs.writeFileSync(file, JSON.stringify(p))
   await page.getByRole('heading', { name: p.title }).waitFor()
-  for (const i of [1, 2, 3, 4]) {
+  for (const i of [1, 2]) {
     await page.click('[data-page="' + i + '"]')
     if (i === 1) {
       const width = async () => (await page.locator('.bar').first().boundingBox()).width
       const before = await width()
       await page.click('[data-z="2"]')
       assert.ok((await width()) > before)
+      await page.click('[data-z="fit"]')
+      assert.ok(Math.abs((await width()) - before) < 1)
     }
     await page
       .locator(i === 1 ? '.bar' : '#view [data-id]')
@@ -137,8 +180,8 @@ try {
   await page.click('form .primary')
   await page.getByRole('heading', { name: '独立开发计划' }).waitFor()
   await page.click('[data-page="2"]')
-  assert.match(await page.innerText('.board'), /待办/)
-  assert.doesNotMatch(await page.innerText('.board'), /Backlog|P1/)
+  assert.match(await page.innerText('#view'), /待办/)
+  assert.doesNotMatch(await page.innerText('#view'), /Backlog|P1/)
   await page.click('#home')
   assert.equal(await page.locator('.plan').count(), 2)
   assert.match(await page.locator('.plan').first().innerText(), /独立开发计划/)
@@ -177,7 +220,7 @@ try {
   assert.match(await page.innerText('.plan-issue'), /JSON/)
   await page.click('.plan')
   assert.equal(await page.innerText('h1'), '恢复同步')
-  console.log('多计划新建、中文看板、汇总、切换、重名保护和错误隔离通过')
+  console.log('多计划新建、中文任务列表、汇总、切换、重名保护和错误隔离通过')
   assert.equal(polls, 0)
   fs.writeFileSync(created, original)
   await page.waitForSelector('#sync:not(.red)')
@@ -193,7 +236,7 @@ try {
   await page.waitForSelector('#sync:not(.red)')
   assert.equal(await page.innerText('h1'), '改名后同步')
   assert.deepEqual(errors, [])
-  console.log('5 views, zoom, detail, search, invalidation and recovery OK')
+  console.log('3 views, zoom, detail, search, invalidation and recovery OK')
 } finally {
   await browser?.close()
   server.close()
