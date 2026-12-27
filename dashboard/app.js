@@ -169,14 +169,11 @@ function render() {
 function detail(id) {
   const t = p.tasks.find((t) => t.id === id)
   if (!t) return $('#detail').close()
+  const resetScroll = selected !== id || !$('#detail').open
   selected = id
   const x = r.timing.byId[t.id]
+  $('#detailTitle').textContent = t.id + ' · ' + t.title
   $('article').innerHTML =
-    '<h2>' +
-    t.id +
-    ' · ' +
-    esc(t.title) +
-    '</h2>' +
     tag(t) +
     '<p>执行 / 预估　' +
     timer(t) +
@@ -223,6 +220,10 @@ function detail(id) {
     '前置任务 ' +
     t.depends.map((d) => '<button data-id="' + d + '">' + d + '</button>').join('')
   $('#detail').showModal()
+  if (resetScroll) {
+    $('#detailTitle').scrollTop = 0
+    $('article').scrollTop = 0
+  }
 }
 document.onclick = (e) => {
   const b = e.target.closest('button')

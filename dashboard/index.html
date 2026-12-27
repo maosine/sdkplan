@@ -41,8 +41,11 @@
       <button id="cancelRestore">取消</button><button class="primary" id="confirmRestore">确认激活</button>
     </div>
   </dialog>
-  <dialog id="detail">
-    <button id="close">关闭 ×</button>
+  <dialog id="detail" aria-labelledby="detailTitle">
+    <div class="line">
+      <h2 id="detailTitle"></h2>
+      <button id="close">关闭 ×</button>
+    </div>
     <article></article>
   </dialog>
   <dialog id="create">

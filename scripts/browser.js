@@ -276,6 +276,25 @@ try {
   await page.selectOption('#status', 'Completed')
   assert.deepEqual(await page.locator('.legend [data-state]').allTextContents(), ['待验收'])
   assert.match(await page.locator('.bar.planned').getAttribute('aria-label'), /待验收/)
+  await page.click('.bar.planned')
+  for (const [width, height] of [
+    [1600, 1000],
+    [1024, 720],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const dialog = page.locator('#detail')
+    const box = await dialog.boundingBox()
+    assert.ok(Math.abs(box.width - Math.min(width * 0.92, 860)) < 1 && box.height <= height * 0.91)
+    assert.ok(
+      await dialog.evaluate((el) => [el, el.querySelector('article')].every((x) => x.scrollWidth <= x.clientWidth + 1)),
+    )
+    const y = (await page.locator('#close').boundingBox()).y
+    await page.locator('#detail article').evaluate((el) => (el.scrollTop = el.scrollHeight))
+    assert.equal((await page.locator('#close').boundingBox()).y, y)
+  }
+  await page.click('#close')
+  assert.ok(await page.locator('#detail').isHidden())
   console.log('八种状态标签、计划条与图例一致，筛选通过')
   assert.deepEqual(errors, [])
   console.log('3 views, zoom, detail, search, invalidation and recovery OK')
