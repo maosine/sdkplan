@@ -4,16 +4,25 @@
     SDKPLAN · 计划工作台</title
   ><link rel="stylesheet" href="/style.css" />
   <aside>
-    <strong><i>◩</i> SDKPLAN</strong>
+    <strong class="brand"><i>◩</i> SDKPLAN</strong>
     <div id="switcher" hidden>
-      <button id="home">当前计划</button><button id="history">历史计划</button><button id="newPlan">＋ 新建计划</button>
-      <label for="picker">切换计划</label
-      ><select id="picker"></select>
+      <p class="side-label">工作区</p>
+      <nav class="side-nav" aria-label="工作区">
+        <button id="home">项目工作台</button><button id="history">历史计划</button>
+      </nav>
+      <div class="side-head"><p class="side-label">计划</p><span id="plan-count"></span></div>
+      <nav id="plan-list" class="plan-list" aria-label="计划列表"></nav>
+      <button id="newPlan">＋ 新建计划</button>
     </div>
-    <nav></nav>
   </aside>
   <main>
-    <header><span id="crumb">项目空间</span><span id="sync" role="status">正在同步</span></header>
+    <header>
+      <span class="header-left"
+        ><span id="soloBrand" hidden><i>◩</i> SDKPLAN</span
+        ><span id="crumb">项目工作台</span></span
+      >
+      <span id="sync" role="status">正在同步</span>
+    </header>
     <section>
       <div id="archiveInfo" hidden>
         <button id="backHistory">← 历史计划</button><span>只读归档</span
@@ -21,6 +30,10 @@
       </div>
       <h1></h1>
       <p id="goal"></p>
+      <div id="project-bar" hidden>
+        <div id="tabs" role="group" aria-label="项目视图"></div>
+        <select id="work-filter" aria-label="筛选工作状态" hidden></select>
+      </div>
       <div id="filters">
         <input type="search" placeholder="搜索任务、编号或负责人" aria-label="搜索任务" /><select
           id="status"
@@ -64,6 +77,7 @@
           <select name="scenario">
             <option value="feature" data-level="L2">功能新增与变更</option>
             <option value="new" data-level="L3">新项目</option>
+            <option value="software-site" data-level="L3">软件宣传官网（12 阶段）</option>
             <option value="existing" data-level="L2">接手迭代</option>
             <option value="global" data-level="L3">全局整改</option>
             <option value="fix" data-level="L1">缺陷与技术债</option>
@@ -79,6 +93,7 @@
           </select>
         </label>
       </div>
+      <p id="site-guide" hidden>完整计划涵盖产品与竞品研究、SEO、GEO、设计开发、上线和首轮运营。</p>
       <ul id="level-guide">
         <li data-level="L1"><b>L1 轻量计划</b>新增一个按钮、增加一个筛选条件。</li>
         <li data-level="L2"><b>L2 标准计划</b>新增一个完整功能模块，涉及多个文件或接口。</li>
@@ -86,6 +101,16 @@
       </ul>
       <p role="alert" class="red"></p>
       <div class="line"><button type="button" id="cancel">取消</button><button class="primary">创建草案</button></div>
+    </form>
+  </dialog>
+  <dialog id="relations" aria-labelledby="rel-title">
+    <form id="relation-form">
+      <h2 id="rel-title"></h2>
+      <label>所属计划<select name="parent"></select></label>
+      <fieldset><legend>前置计划（可多选）</legend><div id="prereqs"></div></fieldset>
+      <p>仅影响工作台的层级和依赖提示，任务验收与归档仍按各自计划执行。</p>
+      <p class="red" role="alert"></p>
+      <div class="line"><button type="button" id="cancel-rel">取消</button><button class="primary">保存关系</button></div>
     </form>
   </dialog>
   <script type="module" src="/app.js"></script>

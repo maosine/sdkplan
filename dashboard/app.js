@@ -1,5 +1,13 @@
 import { timing } from './time.js'
 import { span, stamp, timePanel, delayText, taskTime, plot } from './clock.js'
+// A running older server serves updated files but lacks the new module route.
+const { projectView, tabs } = await import('./project.js').catch(() => ({
+  tabs: ['项目总览'],
+  projectView: (data) => ({
+    description: '项目视图未加载，请重启工作台服务后刷新。现有计划仍可查看。',
+    body: planList(data.plans),
+  }),
+}))
 const $ = (s) => document.querySelector(s),
   esc = (x) =>
     String(x ?? '—')
@@ -13,13 +21,14 @@ let page = 0,
   p,
   r,
   cache,
-  selected
+  selected,
+  selectedPhase = ''
 const tag = (t) => '<span class="tag ' + t.status + '">' + labels[t.status] + '</span>'
 const line = (a, b) => '<div class="line"><b>' + a + '</b><span>' + b + '</span></div>'
 const track = (x) => '<div class="track"><div style="width:' + x + '%"></div></div>'
 const timer = (t) => '<span data-clock="' + t.id + '">' + taskTime(r.timing.byId[t.id]) + '</span>'
-const table = (ts) =>
-  '<div class="panel scroll"><div class="row"><span>编号</span>任务<span>状态</span>负责人<span>执行 / 预估</span></div>' +
+const taskHead = '<div class="row"><span>编号</span>任务<span>状态</span>负责人<span>执行 / 预估</span></div>'
+const taskRows = (ts) =>
   ts
     .map(
       (t) =>
@@ -37,33 +46,161 @@ const table = (ts) =>
         timer(t) +
         '</button>',
     )
-    .join('') +
-  '</div>'
-function overview() {
-  const index = new Map(p.tasks.map((t) => [t.id, t]))
-  const next = r.next.map((x) => index.get(x.id))
-  const backlog = r.backlog.map((x) => index.get(x.id))
-  const pending = p.tasks.filter((t) => t.status === 'Blocked')
-  const history = p.history
-    .slice()
-    .reverse()
-    .map(
-      (x) =>
-        '<p>' +
-        esc(new Date(x.at).toLocaleString('zh-CN')) +
-        ' · ' +
-        esc(
-          x.impact.replace(
-            /In Progress|Backlog|Ready|Blocked|Completed|Verified|Deferred|Cancelled/g,
-            (s) => labels[s],
-          ),
-        ) +
-        '<br>' +
-        esc(x.reason) +
-        (x.evidence ? '<br>证据：' + esc(x.evidence.join(' · ')) : '') +
-        '</p>',
-    )
     .join('')
+const table = (ts) => '<div class="panel scroll">' + taskHead + taskRows(ts) + '</div>'
+function taskStats(ts) {
+  const total = ts.length
+  const count = (status) => ts.filter((t) => t.status === status).length
+  const verified = count('Verified')
+  const delivered = verified + count('Completed')
+  const percent = total ? Math.round((100 * verified) / total) : 0
+  let state = '待办',
+    tone = 'todo'
+  if (!total) state = '无任务'
+  else if (verified === total) [state, tone] = ['已验收', 'done']
+  else if (ts.every((t) => t.status === 'Cancelled')) [state, tone] = ['已取消', 'todo']
+  else if (count('In Progress')) [state, tone] = ['进行中', 'active']
+  else if (count('Blocked')) [state, tone] = ['已阻塞', 'blocked']
+  else if (count('Completed')) [state, tone] = ['待验收', 'review']
+  else if (verified > 0) [state, tone] = ['部分验收', 'active']
+  else if (count('Ready')) [state, tone] = ['待开始', 'ready']
+  const statuses = ['In Progress', 'Blocked', 'Completed', 'Ready', 'Backlog']
+    .filter((status) => count(status))
+    .map((status) => labels[status] + ' ' + count(status))
+  const next =
+    ts.find((t) => t.status === 'In Progress') ||
+    ts.find((t) => t.status === 'Ready') ||
+    ts.find((t) => t.status === 'Blocked') ||
+    ts.find((t) => t.status === 'Completed') ||
+    ts.find((t) => t.status === 'Backlog')
+  return { ts, total, verified, delivered, percent, state, tone, statuses, next }
+}
+function phaseStats(phase) {
+  return taskStats(p.tasks.filter((t) => t.phase === phase.id))
+}
+function phaseCard(phase, index) {
+  const x = phaseStats(phase)
+  const prefix = { 'In Progress': '进行中', Ready: '待开始', Blocked: '阻塞', Completed: '待验收', Backlog: '待办' }
+  const next = x.next ? (prefix[x.next.status] || '当前') + '：' + x.next.id + ' ' + x.next.title : '暂无任务'
+  return (
+    '<button class="phase-card" data-phase="' +
+    esc(phase.id) +
+    '"><span class="phase-top"><span class="phase-no">' +
+    String(index + 1).padStart(2, '0') +
+    '</span><b>' +
+    esc(phase.title) +
+    '</b><span class="tag ' +
+    x.tone +
+    '">' +
+    x.state +
+    '</span></span><span class="phase-progress"><strong>' +
+    x.percent +
+    '%</strong><span>已验收 ' +
+    x.verified +
+    ' / ' +
+    x.total +
+    (x.delivered !== x.verified ? ' · 已交付 ' + x.delivered + ' / ' + x.total : '') +
+    '</span></span><span class="track"><span style="width:' +
+    x.percent +
+    '%"></span></span><span class="phase-meta">' +
+    esc(x.statuses.length ? x.statuses.join(' · ') : '全部已验收') +
+    '</span><span class="phase-next">' +
+    esc(next) +
+    '</span><span class="phase-more">查看二级计划 →</span></button>'
+  )
+}
+function phaseDetail(phase) {
+  const position = p.phases.findIndex((x) => x.id === phase.id)
+  const x = phaseStats(phase)
+  return (
+    '<button id="backPhases" class="back-link">← 返回一级计划</button>' +
+    '<section class="panel phase-detail" aria-label="一级计划详情">' +
+    '<div class="phase-top"><span class="phase-no">' +
+    String(position + 1).padStart(2, '0') +
+    '</span><h2>' +
+    esc(phase.title) +
+    '</h2><span class="tag ' +
+    x.tone +
+    '">' +
+    x.state +
+    '</span></div>' +
+    '<p class="phase-progress-text"><strong>' +
+    x.percent +
+    '%</strong> 已验收 ' +
+    x.verified +
+    ' / ' +
+    x.total +
+    (x.delivered !== x.verified ? ' · 已交付 ' + x.delivered + ' / ' + x.total : '') +
+    '</p><div class="track"><div style="width:' +
+    x.percent +
+    '%"></div></div>' +
+    '<p>' +
+    esc(x.statuses.length ? x.statuses.join(' · ') : '全部已验收') +
+    '</p></section><h2>二级计划（' +
+    x.total +
+    ' 项）</h2>' +
+    (x.total ? table(x.ts) : '<p>该阶段暂无任务。</p>')
+  )
+}
+function taskList(ts) {
+  const known = new Set(p.phases.map((phase) => phase.id))
+  const groups = p.phases.map((phase, index) => ({
+    id: phase.id,
+    index: index + 1,
+    title: phase.title,
+    stats: phaseStats(phase),
+    rows: ts.filter((t) => t.phase === phase.id),
+  }))
+  const rest = ts.filter((t) => !known.has(t.phase))
+  if (rest.length)
+    groups.push({
+      id: 'other',
+      index: groups.length + 1,
+      title: '未归属阶段',
+      stats: taskStats(rest),
+      rows: rest,
+    })
+  return (
+    '<div class="task-groups">' +
+    groups
+      .filter((group) => group.rows.length)
+      .map(({ id, index, title, stats, rows }) => {
+        const x = stats
+        const shown = rows.length === x.total ? x.total + ' 项' : '显示 ' + rows.length + ' / ' + x.total + ' 项'
+        return (
+          '<details class="panel task-group" open data-fold="phase:' +
+          esc(id) +
+          '"><summary><span class="phase-no">' +
+          String(index).padStart(2, '0') +
+          '</span><b>' +
+          esc(title) +
+          '</b><span class="tag ' +
+          x.tone +
+          '">' +
+          x.state +
+          '</span><span class="task-group-meta">已验收 ' +
+          x.verified +
+          ' / ' +
+          x.total +
+          ' · ' +
+          x.percent +
+          '%</span><span class="task-group-meta">' +
+          shown +
+          '</span><span class="track"><span style="width:' +
+          x.percent +
+          '%"></span></span></summary><div class="scroll task-rows">' +
+          taskHead +
+          taskRows(rows) +
+          '</div></details>'
+        )
+      })
+      .join('') +
+    '</div>'
+  )
+}
+function overview() {
+  const activePhase = p.phases.find((x) => x.id === selectedPhase)
+  if (activePhase) return phaseDetail(activePhase)
   const stats = [
     ['任务完成', r.completion + '%', r.completed + ' / ' + r.total + ' 项交付'],
     ['验收通过', r.acceptance + '%', r.verified + ' 项已验证'],
@@ -73,55 +210,48 @@ function overview() {
   return (
     '<p class="verdict">' +
     (r.passed ? '计划已通过验收' : r.verified === r.total ? '任务已验收，计划仍有未满足的条件' : '计划尚未全部验收') +
-    '</p><div class="stats">' +
+    '</p>' +
+    (p.phases.length
+      ? '<section class="phase-section" aria-label="一级计划"><div class="section-head"><div><h2>一级计划</h2><p>共 ' +
+        p.phases.length +
+        ' 个阶段。点击任一计划查看其下的二级计划与进展。</p></div><span class="phase-total">已验收 ' +
+        r.verified +
+        ' / ' +
+        r.total +
+        ' 项</span></div><div class="phase-grid">' +
+        p.phases.map(phaseCard).join('') +
+        '</div></section>'
+      : '') +
+    '<h2>计划汇总</h2><div class="stats">' +
     stats
       .map(([k, v, d]) => '<div class="stat"><span>' + k + '</span><strong>' + v + '</strong>' + d + '</div>')
       .join('') +
     '</div><div class="panel time-panel">' +
     timePanel(r.timing) +
-    '</div><div class="split"><div class="panel"><h2>阶段进度</h2>' +
-    p.phases
-      .map((a) => {
-        const items = p.tasks.filter((t) => t.phase === a.id),
-          n = items.filter((t) => t.status === 'Verified').length
-        return line(esc(a.title), n + ' / ' + items.length + ' 已验收') + track((n / (items.length || 1)) * 100)
-      })
-      .join('') +
-    '</div><div class="panel"><h2>里程碑</h2>' +
-    p.milestones
-      .map((m) =>
-        line(
-          '◇ ' + esc(m.title),
-          m.tasks.every((id) => index.get(id).status === 'Verified') ? '已通过' : m.due || '待验收',
-        ),
-      )
-      .join('') +
-    '<p>' +
-    esc(r.warnings.join(' · ')) +
-    '</p>' +
-    p.risks.map((x) => '<p>' + esc(x) + '</p>').join('') +
-    '</div></div>' +
-    '<h2>下一步</h2>' +
-    (next.length ? table(next) : '<p>暂无可直接推进的任务</p>') +
-    (pending.length ? '<h2>阻塞任务</h2>' + table(pending) : '') +
-    (backlog.length
-      ? '<details class="panel"><summary>待细化任务（' + backlog.length + '）</summary>' + table(backlog) + '</details>'
-      : '') +
-    (p.inventory.length
-      ? '<details class="panel"><summary>影响清单（' +
-        p.inventory.length +
-        '） · 调查 ' +
-        r.inventoryCoverage +
-        '% · 清单内符合 ' +
-        (r.compliance === null ? '—' : r.compliance + '%') +
-        '</summary>' +
-        p.inventory.map((x) => line(esc(x.title), x.state + ' ' + esc(x.evidence))).join('') +
-        '</details>'
-      : '') +
-    (history
-      ? '<details class="panel"><summary>变更记录（' + p.history.length + '）</summary>' + history + '</details>'
-      : '')
+    '</div>'
   )
+}
+function ganttGroups(ts) {
+  const present = new Set(ts.map((t) => t.phase))
+  const groups = p.phases
+    .map((phase, index) => {
+      const x = phaseStats(phase)
+      return {
+        id: phase.id,
+        index: String(index + 1).padStart(2, '0'),
+        title: phase.title,
+        state: x.state,
+        tone: x.tone,
+        meta: '已验收 ' + x.verified + ' / ' + x.total + ' · ' + x.percent + '%',
+      }
+    })
+    .filter((group) => present.has(group.id))
+  if (ts.some((t) => !p.phases.some((phase) => phase.id === t.phase)))
+    groups.push({ id: 'other', index: '', title: '未归属阶段', state: '', tone: 'todo', meta: '' })
+  return groups
+}
+function ganttPlot(ts) {
+  return plot(ts, r.timing, zoom, esc, labels, $('#view').clientWidth, ganttGroups(ts))
 }
 function gantt(ts) {
   const progress = (name, n, percent) =>
@@ -131,10 +261,7 @@ function gantt(ts) {
     progress('全计划交付', r.completed, r.completion) +
     progress('验收通过', r.verified, r.acceptance) +
     '</div>'
-  return (
-    header +
-    (plot(ts, r.timing, zoom, esc, labels, $('#view').clientWidth) || '<p>暂无排期或实际执行记录</p>' + table(ts))
-  )
+  return header + (ganttPlot(ts) || '<p>暂无排期或实际执行记录</p>' + taskList(ts))
 }
 function filteredTasks() {
   return p.tasks.filter(
@@ -143,28 +270,26 @@ function filteredTasks() {
       [t.id, t.title, t.owner].join(' ').toLowerCase().includes($('input').value.toLowerCase()),
   )
 }
+function syncCrumb() {
+  const space = data.all ? '工作空间' : '计划预览'
+  const phase = page === 0 && selectedPhase ? p?.phases.find((x) => x.id === selectedPhase) : null
+  $('#crumb').textContent = p
+    ? historyMode && archivedItem
+      ? '工作空间 / 历史计划 / ' + p.title
+      : space + ' / ' + p.title + ' / ' + views[page] + (phase ? ' / ' + phase.title : '')
+    : historyMode
+      ? space + ' / 历史计划'
+      : space + ' / 项目工作台'
+}
 function render() {
-  $('nav').innerHTML = views
-    .map(
-      (v, i) =>
-        '<button data-page="' +
-        i +
-        '" class="' +
-        (page === i ? 'active' : '') +
-        '"><b>' +
-        ['◫', '▤', '☷'][i] +
-        '</b>' +
-        v +
-        '</button>',
-    )
-    .join('')
+  renderBar()
   if (!p) return
-  $('#crumb').textContent = '项目空间 / ' + views[page]
+  syncCrumb()
   $('h1').textContent = p.title
   $('#goal').textContent = levels[p.level] + ' · ' + p.goal
   $('#filters').style.display = page ? 'flex' : 'none'
   const ts = filteredTasks()
-  $('#view').innerHTML = !page ? overview() : !ts.length ? '<p>没有匹配的任务</p>' : page === 1 ? gantt(ts) : table(ts)
+  $('#view').innerHTML = !page ? overview() : !ts.length ? '<p>没有匹配的任务</p>' : page === 1 ? gantt(ts) : taskList(ts)
 }
 function detail(id) {
   const t = p.tasks.find((t) => t.id === id)
@@ -228,7 +353,30 @@ function detail(id) {
 document.onclick = (e) => {
   const b = e.target.closest('button')
   if (!b) return
-  if (b.id === 'home') return currentPlan('')
+  if (b.id === 'cancel-rel') return $('#relations').close()
+  if (b.dataset.edit) return editRelations(b.dataset.edit)
+  if (b.dataset.open) {
+    currentPlan(b.dataset.open)
+    if (b.dataset.task && p) detail(b.dataset.task)
+    return
+  }
+  if (b.dataset.plan) return currentPlan(b.dataset.plan)
+  if (b.dataset.phase) {
+    selectedPhase = b.dataset.phase
+    render()
+    window.scrollTo(0, 0)
+    return
+  }
+  if (b.id === 'backPhases') {
+    selectedPhase = ''
+    render()
+    window.scrollTo(0, 0)
+    return
+  }
+  if (b.dataset.tab !== undefined || b.id === 'home') {
+    tab = Number(b.dataset.tab || 0)
+    return currentPlan('')
+  }
   if (b.id === 'history' || b.id === 'backHistory') return showHistory()
   if (b.dataset.history !== undefined) return viewHistory(data.history[Number(b.dataset.history)].id)
   if (b.id === 'reactivate') {
@@ -248,7 +396,10 @@ document.onclick = (e) => {
   if (b.dataset.index !== undefined) return currentPlan(data.plans[Number(b.dataset.index)].id)
   if (b.id === 'close') return $('#detail').close()
   if (b.dataset.id) return detail(b.dataset.id)
-  if (b.dataset.page) page = Number(b.dataset.page)
+  if (b.dataset.page !== undefined) {
+    page = Number(b.dataset.page)
+    selectedPhase = ''
+  }
   if (b.dataset.z) zoom = b.dataset.z === 'fit' ? 1 : Math.max(1, Math.min(64, zoom * Number(b.dataset.z)))
   if (b.id === 'reset') $('input').value = $('#status').value = ''
   render()
@@ -341,43 +492,140 @@ function planList(rows, archived = false) {
     .join('')
   return `<section class="panel plans" aria-label="计划列表"><div class="row plan-head" aria-hidden="true"><span>计划名称</span><span>${heading} ↓</span><span>状态</span><span>验收进度</span><span>${archived ? '权限' : '执行情况'}</span><span></span></div><ul>${items}</ul></section>`
 }
+function renderPlans() {
+  $('#plan-count').textContent = data.plans.length ? data.plans.length + ' 份' : ''
+  $('#plan-list').innerHTML = data.plans.length
+    ? data.plans
+        .map((x) => {
+          const title = esc(x.plan?.title || idLabel(x.id))
+          const state = esc(x.error ? '待核对' : x.state || '')
+          return `<button class="plan-link${x.error ? ' invalid' : ''}" data-plan="${esc(x.id)}"><b>${title}</b><span>${state}</span></button>`
+        })
+        .join('')
+    : '<p class="side-empty">暂无计划</p>'
+}
+function markSidebar() {
+  const current = (el, on) => (on ? el.setAttribute('aria-current', 'page') : el.removeAttribute('aria-current'))
+  current($('#home'), !historyMode && !active)
+  current($('#history'), historyMode)
+  for (const el of document.querySelectorAll('#plan-list .plan-link'))
+    current(el, !historyMode && el.dataset.plan === active)
+}
+let barMode = ''
+function renderBar() {
+  const bar = $('#project-bar')
+  const mode = p ? 'plan' : !historyMode && data?.all && !active ? 'project' : ''
+  bar.hidden = !mode
+  if (!mode) return
+  if (barMode !== mode) {
+    barMode = mode
+    $('#tabs').innerHTML = (mode === 'plan' ? views : tabs)
+      .map((name, i) => `<button data-${mode === 'plan' ? 'page' : 'tab'}="${i}" aria-pressed="false">${esc(name)}</button>`)
+      .join('')
+    $('#tabs').setAttribute('aria-label', mode === 'plan' ? '计划视图' : '项目视图')
+  }
+  const current = mode === 'plan' ? page : tab
+  for (const el of $('#tabs').children) {
+    const i = Number(el.dataset.page ?? el.dataset.tab)
+    el.setAttribute('aria-pressed', String(i === current))
+  }
+  if (mode === 'project' && [3, 5].includes(tab)) {
+    workFilter.hidden = false
+    if (workFilter.dataset.tab !== String(tab)) {
+      const keys = tab === 3 ? ['In Progress', 'Blocked', 'Completed', 'Ready'] : ['Completed', 'Verified']
+      workFilter.innerHTML =
+        '<option value="">全部状态</option>' + keys.map((s) => `<option value="${s}">${labels[s]}</option>`).join('')
+      workFilter.dataset.tab = String(tab)
+    }
+  } else workFilter.hidden = true
+}
 function archivedPortfolio() {
+  $('#crumb').textContent = '工作空间 / 历史计划'
   $('h1').textContent = '历史计划'
   $('#goal').textContent = '已归档 ' + data.history.length + ' 份，按归档时间从新到旧排列。'
   $('#view').innerHTML = data.history.length ? planList(data.history, true) : '<p>暂无已归档计划。</p>'
+  renderBar()
+  markSidebar()
 }
+let tab = 0
+const workFilter = $('#work-filter')
+workFilter.onchange = () => portfolio()
 function portfolio() {
-  const valid = data.plans.filter((x) => !x.error)
-  const sum = (k) => valid.reduce((n, x) => n + x.metrics[k], 0)
-  const total = sum('total'),
-    verified = sum('verified')
-  const stats = [
-    ['计划数量', data.plans.length],
-    ['任务总数', total],
-    ['已验收', verified + ' / ' + total],
-    ['阻塞任务', sum('blocked')],
-  ]
-  $('h1').textContent = '当前计划'
-  const issues = data.plans.length - valid.length
-  $('#goal').textContent = '按创建时间从新到旧排列。' + (issues ? issues + ' 份计划待核对，暂未计入任务统计。' : '')
-  $('#view').innerHTML =
-    '<div class="stats">' +
-    stats.map(([label, n]) => '<div class="stat"><span>' + label + '</span><strong>' + n + '</strong></div>').join('') +
-    '</div><h2>计划列表</h2>' +
-    (data.plans.length ? planList(data.plans) : '<p>还没有计划，点击「新建计划」开始。</p>')
+  const saved = new Map([...document.querySelectorAll('[data-fold]')].map((el) => [el.dataset.fold, el.open]))
+  renderBar()
+  const { description, body } = projectView(data, tab, workFilter.value, { esc, tag, track, stamp, planList })
+  $('#crumb').textContent = '工作空间 / 项目工作台'
+  $('h1').textContent = tabs[tab]
+  $('#goal').textContent = description
+  $('#view').innerHTML = body
+  for (const el of document.querySelectorAll('[data-fold]'))
+    if (saved.has(el.dataset.fold)) el.open = saved.get(el.dataset.fold)
+  markSidebar()
+}
+const relationForm = $('#relation-form')
+function editRelations(id) {
+  const plans = data.plans.filter((x) => x.plan && x.id !== id)
+  const selected = data.relations.rows?.find((x) => x.id === id)
+  relationForm.dataset.id = id
+  relationForm.dataset.revision = data.relations.revision
+  $('#rel-title').textContent = '设置关系 · ' + data.plans.find((x) => x.id === id).plan.title
+  relationForm.elements.parent.innerHTML =
+    '<option value="">独立计划</option>' +
+    plans.map((x) => `<option value="${esc(x.id)}">${esc(x.plan.title)} · ${esc(x.id)}</option>`).join('')
+  relationForm.elements.parent.value = selected?.parent || ''
+  $('#prereqs').innerHTML =
+    plans
+      .map(
+        (x) =>
+          `<label><input type="checkbox" name="depends" value="${esc(x.id)}" ${selected?.depends.includes(x.id) ? 'checked' : ''}>${esc(x.plan.title)} · ${esc(x.id)}</label>`,
+      )
+      .join('') || '<p>暂无其他当前计划</p>'
+  const unavailable = [selected?.parent, ...(selected?.depends || [])].filter(
+    (k) => k && !plans.some((x) => x.id === k),
+  )
+  $('#relation-form .red').textContent =
+    data.relations.error || (unavailable.length ? '保存将解除已归档或不可用的关联 ' + unavailable.join('、') : '')
+  $('#relation-form .primary').disabled = Boolean(data.relations.error)
+  $('#relations').showModal()
+}
+relationForm.onsubmit = async (e) => {
+  e.preventDefault()
+  const form = new FormData(relationForm)
+  const submit = $('#relation-form .primary')
+  submit.disabled = true
+  try {
+    const res = await fetch('/relations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: relationForm.dataset.id,
+        revision: Number(relationForm.dataset.revision),
+        parent: form.get('parent') || '',
+        depends: form.getAll('depends'),
+      }),
+    })
+    const result = await res.json()
+    if (!res.ok) throw Error(result.error)
+    $('#relations').close()
+    if (result.revision > data.relations.revision) data.relations = result
+    if (!active && !historyMode) portfolio()
+  } catch (err) {
+    $('#relation-form .red').textContent = err.message
+  } finally {
+    submit.disabled = false
+  }
 }
 function choose(id, reset = true) {
   active = id
   if (reset) {
     page = 0
+    selectedPhase = ''
     $('#detail').close()
     $('#status').value = $('input').value = ''
     zoom = 1
   }
   const current = historyMode ? archivedItem : data.plans.find((x) => x.id === active)
   $('#archiveInfo').hidden = !archivedItem
-  $('#history').setAttribute('aria-pressed', String(historyMode))
-  $('#home').setAttribute('aria-pressed', String(!historyMode))
   const unchanged =
     !reset &&
     p &&
@@ -389,10 +637,9 @@ function choose(id, reset = true) {
   p = current?.plan
   r = current?.metrics
   if (p) r.timing = timing(p)
-  $('#picker').value = historyMode ? '' : active
   $('#filters').style.display = 'none'
-  $('nav').hidden = !p
-  $('#crumb').textContent = historyMode ? '工作空间 / 历史计划' : '工作空间 / 当前计划'
+  syncCrumb()
+  markSidebar()
   if (!p) {
     $('#detail').close()
     $('article').textContent = $('#view').textContent = $('h1').textContent = $('#goal').textContent = ''
@@ -412,6 +659,8 @@ function choose(id, reset = true) {
       el.open = expanded.includes(el.querySelector('summary').textContent.slice(0, 4))
     if ($('#detail').open) detail(selected)
   }
+  renderBar()
+  markSidebar()
   const failed = data.plans.filter((x) => x.error).length
   const missing = active && !current
   $('#sync').className = (active && failed) || missing ? 'red' : ''
@@ -422,10 +671,14 @@ function choose(id, reset = true) {
         ? '数据未同步 · ' + (current?.error || (missing ? '计划已移除' : failed + ' 份计划异常'))
         : '● 实时同步 · ' + syncedAt
 }
-$('#picker').onchange = (e) => currentPlan(e.target.value)
 function updateLevelGuide() {
   const { scenario, level } = $('form').elements
   const recommended = scenario.selectedOptions[0].dataset.level
+  const site = scenario.value === 'software-site'
+  if (site) level.value = ''
+  level.disabled = site
+  $('#site-guide').hidden = !site
+  $('#level-guide').hidden = site
   level.options[0].textContent = '按场景推荐 · ' + recommended + ' ' + levels[recommended]
   for (const item of document.querySelectorAll('#level-guide li')) {
     item.setAttribute('aria-current', String(item.dataset.level === (level.value || recommended)))
@@ -476,21 +729,11 @@ stream.onmessage = (event) => {
     data = JSON.parse(raw)
     if (data.error) throw Error()
     syncedAt = new Date().toLocaleTimeString('zh-CN')
+    const solo = !data.all
+    document.body.classList.toggle('solo', solo)
+    $('#soloBrand').hidden = !solo
     $('#switcher').hidden = !data.all
-    $('#picker').innerHTML =
-      '<option value="">当前计划</option>' +
-      data.plans
-        .map(
-          (x) =>
-            '<option value="' +
-            esc(x.id) +
-            '">' +
-            esc(x.plan?.title || x.id) +
-            ' · ' +
-            esc(idLabel(x.id)) +
-            '</option>',
-        )
-        .join('')
+    renderPlans()
     if (!$('#status').options.length)
       $('#status').innerHTML =
         '<option value="">全部状态</option>' +
@@ -516,7 +759,8 @@ function offline(message) {
   $('#restoreDialog').close()
   p = cache = null
   $('#detail').close()
-  $('#switcher').hidden = $('nav').hidden = true
+  $('#relations').close()
+  $('#project-bar').hidden = $('#switcher').hidden = true
   $('#filters').style.display = 'none'
   $('article').textContent = $('#view').textContent = $('h1').textContent = $('#goal').textContent = ''
   $('#sync').className = 'red'
@@ -552,7 +796,7 @@ function redrawChart() {
     const left = old.scrollLeft
     const ts = filteredTasks()
     const temp = document.createElement('template')
-    temp.innerHTML = plot(ts, r.timing, zoom, esc, labels, $('#view').clientWidth)
+    temp.innerHTML = ganttPlot(ts)
     const next = temp.content.querySelector('.scroll')
     if (!next) return
     $('.gantt .line b').textContent = temp.content.querySelector('.line b').textContent

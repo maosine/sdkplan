@@ -82,7 +82,7 @@ function calendar(from, to) {
   end.setDate(end.getDate() + 1)
   return [Date.parse(from + 'T00:00:00'), end.getTime()]
 }
-export function plot(ts, c, zoom, esc, labels, width) {
+export function plot(ts, c, zoom, esc, labels, width, groups = []) {
   const relative = !ts.some((t) => t.start || t.actualStart || c.byId[t.id].plannedStart || c.byId[t.id].runs.length)
   const rows = ts.map((t) => {
     const x = c.byId[t.id],
@@ -135,14 +135,37 @@ export function plot(ts, c, zoom, esc, labels, width) {
         : (type === 'actual' ? '实际执行 ' : '计划 ') + title(a) + ' — ' + title(b))
     return `<button data-id="${t.id}" aria-label="${esc(t.title)} ${text}" title="${text}" class="bar ${type}" style="left:${(100 * (a - min)) / range}%;width:${(100 * (b - a)) / range}%"></button>`
   }
-  const body = rows
-    .map(({ t, x, bars }) => {
-      const name = esc(t.id + ' ' + t.title)
-      return `<div class="plot" data-state="${t.status}">
+  const taskRow = ({ t, x, bars }, child) => {
+    const name = esc(t.id + ' ' + t.title)
+    return `<div class="plot${child ? ' child' : ''}" data-state="${t.status}">
  <button class="label" data-id="${t.id}" title="${name} · ${labels[t.status]} · ${taskTime(x)}"><b>${name}</b><span class="task-meta"><span class="state-label">${labels[t.status]}</span><span class="task-duration">${taskTime(x)}</span></span></button>
  <div class="axis">${bars.map((b) => bar(t, b)).join('') || (t.status === 'Cancelled' ? '<span>已取消</span>' : '<span>未排期</span>')}</div></div>`
-    })
-    .join('')
+  }
+  let body = ''
+  if (groups.length) {
+    const known = new Set(groups.map((g) => g.id).filter((id) => id !== 'other'))
+    const rest = rows.filter(({ t }) => !known.has(t.phase))
+    const hasOther = groups.some((g) => g.id === 'other')
+    for (const g of groups) {
+      const items = g.id === 'other' ? rest : rows.filter(({ t }) => t.phase === g.id)
+      if (!items.length) continue
+      let a = Infinity,
+        b = -Infinity
+      for (const { bars } of items)
+        for (const [s, e] of bars) {
+          a = Math.min(a, s)
+          b = Math.max(b, e)
+        }
+      const span = Number.isFinite(a)
+        ? `<span class="phase-span" style="left:${(100 * (a - min)) / range}%;width:${(100 * (b - a)) / range}%"></span>`
+        : ''
+      body += `<div class="plot group" data-phase="${esc(g.id)}">
+ <div class="label group-label"><span class="phase-no">${esc(g.index || '')}</span><b>${esc(g.title || '')}</b>${g.state ? `<span class="tag ${esc(g.tone || 'todo')}">${esc(g.state)}</span>` : ''}<span class="group-meta">${esc(g.meta || '')}</span></div>
+ <div class="axis group-axis">${span}</div></div>`
+      body += items.map((row) => taskRow(row, true)).join('')
+    }
+    if (!hasOther && rest.length) body += rest.map((row) => taskRow(row, true)).join('')
+  } else body = rows.map((row) => taskRow(row, false)).join('')
   const states = new Set(rows.map(({ t }) => t.status))
   const key = Object.keys(labels)
     .filter((state) => states.has(state))

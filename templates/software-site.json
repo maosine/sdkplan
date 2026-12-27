@@ -1,0 +1,1342 @@
+{
+  "version": 1,
+  "scenario": "new",
+  "level": "L3",
+  "title": "软件宣传官网",
+  "goal": "待确认：产品、目标用户、核心场景和可衡量的获客目标",
+  "scope": "待确认：市场、语言、首发范围、发布渠道及首轮观察周期",
+  "nonGoals": "不含软件本体开发、未经授权的上线与对外推广，不承诺排名或 AI 引用。",
+  "requirements": [
+    {
+      "id": "R1",
+      "title": "明确官网的业务目标、资源与交付边界",
+      "source": "待确认：项目立项的项目依据"
+    },
+    {
+      "id": "R2",
+      "title": "让访客核实功能、版本和获取条件",
+      "source": "待确认：产品研究的项目依据"
+    },
+    {
+      "id": "R3",
+      "title": "以可核查的市场证据选择差异化方向",
+      "source": "待确认：市场与竞品调研的项目依据"
+    },
+    {
+      "id": "R4",
+      "title": "让目标用户识别产品价值并判断是否适合自己",
+      "source": "待确认：用户与品牌定位的项目依据"
+    },
+    {
+      "id": "R5",
+      "title": "让自然搜索访客找到匹配意图的页面",
+      "source": "待确认：SEO 策划的项目依据"
+    },
+    {
+      "id": "R6",
+      "title": "让 AI 检索到有依据且版本一致的产品答案",
+      "source": "待确认：GEO 策划的项目依据"
+    },
+    {
+      "id": "R7",
+      "title": "访客能从任一入口完成了解、核实和获取",
+      "source": "待确认：网站整体策划的项目依据"
+    },
+    {
+      "id": "R8",
+      "title": "访客能读懂卖点、核实依据并顺利操作",
+      "source": "待确认：内容与视觉设计的项目依据"
+    },
+    {
+      "id": "R9",
+      "title": "站点可维护、可抓取且可安全部署",
+      "source": "待确认：技术架构设计的项目依据"
+    },
+    {
+      "id": "R10",
+      "title": "实现从发现产品到有效获取的可维护网站",
+      "source": "待确认：开发实施的项目依据"
+    },
+    {
+      "id": "R11",
+      "title": "在发布授权和回退条件满足后稳定上线",
+      "source": "待确认：测试与上线的项目依据"
+    },
+    {
+      "id": "R12",
+      "title": "用首轮实际数据决定后续优化",
+      "source": "待确认：运营与迭代的项目依据"
+    }
+  ],
+  "phases": [
+    {
+      "id": "P1",
+      "title": "项目立项"
+    },
+    {
+      "id": "P2",
+      "title": "产品研究"
+    },
+    {
+      "id": "P3",
+      "title": "市场与竞品调研"
+    },
+    {
+      "id": "P4",
+      "title": "用户与品牌定位"
+    },
+    {
+      "id": "P5",
+      "title": "SEO 策划"
+    },
+    {
+      "id": "P6",
+      "title": "GEO 策划"
+    },
+    {
+      "id": "P7",
+      "title": "网站整体策划"
+    },
+    {
+      "id": "P8",
+      "title": "内容与视觉设计"
+    },
+    {
+      "id": "P9",
+      "title": "技术架构设计"
+    },
+    {
+      "id": "P10",
+      "title": "开发实施"
+    },
+    {
+      "id": "P11",
+      "title": "测试与上线"
+    },
+    {
+      "id": "P12",
+      "title": "运营与迭代"
+    }
+  ],
+  "modules": [
+    {
+      "id": "M1",
+      "title": "项目管理"
+    },
+    {
+      "id": "M2",
+      "title": "产品事实"
+    },
+    {
+      "id": "M3",
+      "title": "市场与定位"
+    },
+    {
+      "id": "M4",
+      "title": "SEO"
+    },
+    {
+      "id": "M5",
+      "title": "GEO"
+    },
+    {
+      "id": "M6",
+      "title": "信息架构"
+    },
+    {
+      "id": "M7",
+      "title": "设计与内容"
+    },
+    {
+      "id": "M8",
+      "title": "技术架构"
+    },
+    {
+      "id": "M9",
+      "title": "站点开发"
+    },
+    {
+      "id": "M10",
+      "title": "测试与发布"
+    },
+    {
+      "id": "M11",
+      "title": "运营分析"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "确定项目目标和发布范围",
+      "phase": "P1",
+      "module": "M1",
+      "requirements": [
+        "R1"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [],
+      "estimateMinutes": 8,
+      "estimateSource": "template",
+      "uncertainty": "待确认：预算和授权范围",
+      "acceptance": "立项书列产品阶段、目标市场、预算、人员、周期、域名归属、首版范围及排除项",
+      "tests": [
+        "对照委托要求逐项记录依据、待决问题、负责人和最晚决策点"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T2",
+      "title": "定义业务指标与立项决策",
+      "phase": "P1",
+      "module": "M1",
+      "requirements": [
+        "R1"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T1"
+      ],
+      "estimateMinutes": 7,
+      "estimateSource": "template",
+      "uncertainty": "待确认：预算和授权范围",
+      "acceptance": "指标表区分开发期意向和正式获取，写明基线、目标、分母、数据源与观察周期",
+      "tests": [
+        "用一次访问、多次点击及无渠道样例复算，未知基线列采集计划，记录范围决策"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T3",
+      "title": "建立版本与能力矩阵",
+      "phase": "P2",
+      "module": "M2",
+      "requirements": [
+        "R2"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T2"
+      ],
+      "estimateMinutes": 12,
+      "estimateSource": "template",
+      "uncertainty": "待确认：版本与素材权限",
+      "acceptance": "产品报告分平台列已发布、测试中、规划中、不可用，关联发行材料、核验日及公开权限",
+      "tests": [
+        "核对安装包、帮助和版本记录，开发分支独有功能不得标为已发布"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T4",
+      "title": "复现核心使用流程",
+      "phase": "P2",
+      "module": "M2",
+      "requirements": [
+        "R2"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T3"
+      ],
+      "estimateMinutes": 12,
+      "estimateSource": "template",
+      "uncertainty": "待确认：版本与素材权限",
+      "acceptance": "演示记录含环境、前提、操作、结果、限制与脱敏素材",
+      "tests": [
+        "按记录重做成功及失败流程，无法复现的能力从宣传清单排除"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T5",
+      "title": "核实价格、隐私与获取渠道",
+      "phase": "P2",
+      "module": "M2",
+      "requirements": [
+        "R2"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T3"
+      ],
+      "estimateMinutes": 8,
+      "estimateSource": "template",
+      "uncertainty": "待确认：版本与素材权限",
+      "acceptance": "发布清单列收费条件、数据流向、支持方式及官方入口",
+      "tests": [
+        "以匿名访客核对链接和许可，无证据的免费、安全和兼容声明不得采用"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T6",
+      "title": "梳理行业需求与替代方案",
+      "phase": "P3",
+      "module": "M3",
+      "requirements": [
+        "R3"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T2"
+      ],
+      "estimateMinutes": 12,
+      "estimateSource": "template",
+      "uncertainty": "待确认：市场样本可得性",
+      "acceptance": "市场笔记按地区、用户任务和现有解决办法归类，区分观察与推测",
+      "tests": [
+        "抽查原始来源、样本偏差和日期，记录反例及证据不足处"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T7",
+      "title": "拆解直接竞品与间接替代品",
+      "phase": "P3",
+      "module": "M3",
+      "requirements": [
+        "R3"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T6"
+      ],
+      "estimateMinutes": 15,
+      "estimateSource": "template",
+      "uncertainty": "待确认：市场样本可得性",
+      "acceptance": "竞品表比较定位、价格、流量入口、搜索页面、信任依据和转化步骤",
+      "tests": [
+        "复走样本官网路径并保留 URL 与日期，未知流量不填推测值"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T8",
+      "title": "筛选可证明的市场机会",
+      "phase": "P3",
+      "module": "M3",
+      "requirements": [
+        "R3"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T4",
+        "T7"
+      ],
+      "estimateMinutes": 8,
+      "estimateSource": "template",
+      "uncertainty": "待确认：市场样本可得性",
+      "acceptance": "机会清单按需求强度、产品能力、获客难度和证据可信度排序",
+      "tests": [
+        "回查每项差异的双方依据，注明放弃方向及原因"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T9",
+      "title": "建立用户画像与优先场景",
+      "phase": "P4",
+      "module": "M3",
+      "requirements": [
+        "R4"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T6"
+      ],
+      "estimateMinutes": 10,
+      "estimateSource": "template",
+      "uncertainty": "待确认：用户证据与决策人",
+      "acceptance": "用户故事列角色、触发事件、痛点、期望结果、疑虑、优先级及独立验收例",
+      "tests": [
+        "对照访谈或公开反馈，区分使用者和购买者，缺样本标假设"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T10",
+      "title": "评审品牌定位与价值主张",
+      "phase": "P4",
+      "module": "M3",
+      "requirements": [
+        "R4"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T5",
+        "T8",
+        "T9"
+      ],
+      "estimateMinutes": 10,
+      "estimateSource": "template",
+      "uncertainty": "待确认：用户证据与决策人",
+      "acceptance": "定位稿确定品牌名称、品类、主受众、主卖点、证据、语气和禁用承诺",
+      "tests": [
+        "比较候选主张，记录选择人、依据和未解决异议，逐句回查产品报告"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T11",
+      "title": "采集关键词与结果页样本",
+      "phase": "P5",
+      "module": "M4",
+      "requirements": [
+        "R5"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T7",
+        "T9"
+      ],
+      "estimateMinutes": 12,
+      "estimateSource": "template",
+      "uncertainty": "待确认：搜索数据权限",
+      "acceptance": "关键词库覆盖品牌、品类、场景、问题、比较和获取词，标地区、设备、来源与日期",
+      "tests": [
+        "抽查目标搜索引擎结果，搜索量与难度缺数据时标未知"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T12",
+      "title": "归并意图并排序内容机会",
+      "phase": "P5",
+      "module": "M4",
+      "requirements": [
+        "R5"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T10",
+        "T11"
+      ],
+      "estimateMinutes": 10,
+      "estimateSource": "template",
+      "uncertainty": "待确认：搜索数据权限",
+      "acceptance": "意图表列主词、相关问法、结果偏好、商业价值、竞争程度、优先级和排除词",
+      "tests": [
+        "合并同义意图，核对首批主题有用户需求与可公开证据"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T13",
+      "title": "规划自然获客与外部发现",
+      "phase": "P5",
+      "module": "M4",
+      "requirements": [
+        "R5"
+      ],
+      "status": "Backlog",
+      "priority": "P1",
+      "owner": "待确认",
+      "depends": [
+        "T12"
+      ],
+      "estimateMinutes": 7,
+      "estimateSource": "template",
+      "uncertainty": "待确认：搜索数据权限",
+      "acceptance": "内容日历列主题、负责人、更新条件、相关行业目录及可争取的真实推荐来源",
+      "tests": [
+        "检查每项来源与目标用户相关，排除批量换链和无独立价值的页面"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T14",
+      "title": "建立 AI 问题库与认知基线",
+      "phase": "P6",
+      "module": "M5",
+      "requirements": [
+        "R6"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T9",
+        "T3"
+      ],
+      "estimateMinutes": 10,
+      "estimateSource": "template",
+      "uncertainty": "待确认：平台差异和答案波动",
+      "acceptance": "按品牌和非品牌意图覆盖选型、功能、限制、价格、隐私和兼容问题",
+      "tests": [
+        "固定问法、平台、联网状态、日期与样本数，分列提及、引用地址和事实错误，无访问权限保留待测样本"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T15",
+      "title": "制作品牌事实与答案对照表",
+      "phase": "P6",
+      "module": "M5",
+      "requirements": [
+        "R6"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T10",
+        "T14"
+      ],
+      "estimateMinutes": 12,
+      "estimateSource": "template",
+      "uncertainty": "待确认：平台差异和答案波动",
+      "acceptance": "每题给简短回答、适用条件、版本、公开来源、复核人和更新触发条件",
+      "tests": [
+        "对照产品矩阵检测跨版本混用，找不到依据则明确未知或撤下"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T16",
+      "title": "制定可信来源和引用复查策略",
+      "phase": "P6",
+      "module": "M5",
+      "requirements": [
+        "R6"
+      ],
+      "status": "Backlog",
+      "priority": "P1",
+      "owner": "待确认",
+      "depends": [
+        "T15"
+      ],
+      "estimateMinutes": 7,
+      "estimateSource": "template",
+      "uncertainty": "待确认：平台差异和答案波动",
+      "acceptance": "标明官网、帮助、发行说明和第三方资料的一致性检查方式及纠错路径",
+      "tests": [
+        "抽查引用能直接支持结论，区分模型回答与真实引荐，不承诺收录或引用"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T17",
+      "title": "制定网站地图与页面清单",
+      "phase": "P7",
+      "module": "M6",
+      "requirements": [
+        "R7"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T12",
+        "T15"
+      ],
+      "estimateMinutes": 12,
+      "estimateSource": "template",
+      "uncertainty": "待确认：页面数量和渠道",
+      "acceptance": "每个 URL 绑定用户故事、主意图、内容来源、标题、H1、索引策略和内链，标明首发与后续",
+      "tests": [
+        "反查关键词和 AI 问题的唯一主页面，剔除孤页、空栏目和重复主题"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T18",
+      "title": "绘制转化路径及事件表",
+      "phase": "P7",
+      "module": "M6",
+      "requirements": [
+        "R7"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T17",
+        "T5"
+      ],
+      "estimateMinutes": 10,
+      "estimateSource": "template",
+      "uncertainty": "待确认：页面数量和渠道",
+      "acceptance": "路径图覆盖首页、详情、教程直达、兼容判断和获取，列开发期、已发布及不可用分支",
+      "tests": [
+        "桌面和手机纸面走查，逐步核对按钮去向、失败提示、事件和成功定义"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T19",
+      "title": "评审页面规格和首版范围",
+      "phase": "P7",
+      "module": "M6",
+      "requirements": [
+        "R7"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T18",
+        "T13",
+        "T16"
+      ],
+      "estimateMinutes": 8,
+      "estimateSource": "template",
+      "uncertainty": "待确认：页面数量和渠道",
+      "acceptance": "页面规格逐页列内容区块、状态、素材、责任人、验收例和迭代顺序",
+      "tests": [
+        "对照故事逐项检查成功与边界场景，记录上线范围及需增补的开发任务"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T20",
+      "title": "编写首页与获取页文案",
+      "phase": "P8",
+      "module": "M7",
+      "requirements": [
+        "R8"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T19"
+      ],
+      "estimateMinutes": 12,
+      "estimateSource": "template",
+      "uncertainty": "待确认：素材授权与反馈周期",
+      "acceptance": "交付首屏、信任依据、价格与渠道说明及不同发布状态的按钮文字",
+      "tests": [
+        "逐句核对版本、许可和行动结果，去除未证实的数字与评价"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T21",
+      "title": "编写功能说明和首篇场景教程",
+      "phase": "P8",
+      "module": "M7",
+      "requirements": [
+        "R8"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T19"
+      ],
+      "estimateMinutes": 15,
+      "estimateSource": "template",
+      "uncertainty": "待确认：素材授权与反馈周期",
+      "acceptance": "文稿包含直接答案、操作步骤、失败排查、限制、来源和更新时间",
+      "tests": [
+        "按教程复现并核对问答表，禁止把模拟场景写成客户案例"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T22",
+      "title": "制作移动与桌面原型",
+      "phase": "P8",
+      "module": "M7",
+      "requirements": [
+        "R8"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T19"
+      ],
+      "estimateMinutes": 12,
+      "estimateSource": "template",
+      "uncertainty": "待确认：素材授权与反馈周期",
+      "acceptance": "线框图覆盖导航、关键页面、错误状态和转化入口",
+      "tests": [
+        "分别从搜索落地页与首页完成一次核心流程，记录断点与修订"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T23",
+      "title": "确定视觉方向和素材规范",
+      "phase": "P8",
+      "module": "M7",
+      "requirements": [
+        "R8"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T10"
+      ],
+      "estimateMinutes": 10,
+      "estimateSource": "template",
+      "uncertainty": "待确认：素材授权与反馈周期",
+      "acceptance": "视觉方案定义标志、颜色、字体、间距、组件状态与截图样式",
+      "tests": [
+        "比较备选方向并记录取舍，核对对比度、素材许可和脱敏"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T24",
+      "title": "交付关键页面设计稿与评审记录",
+      "phase": "P8",
+      "module": "M7",
+      "requirements": [
+        "R8"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T20",
+        "T21",
+        "T22",
+        "T23"
+      ],
+      "estimateMinutes": 15,
+      "estimateSource": "template",
+      "uncertainty": "待确认：素材授权与反馈周期",
+      "acceptance": "包含桌面及窄屏定稿、可用素材、交互说明、组件和交付标注",
+      "tests": [
+        "按故事检查长文本、焦点、缺图与不可用状态，关闭影响开发的问题"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T25",
+      "title": "选择渲染与内容维护方案",
+      "phase": "P9",
+      "module": "M8",
+      "requirements": [
+        "R9"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T17"
+      ],
+      "estimateMinutes": 10,
+      "estimateSource": "template",
+      "uncertainty": "待确认：托管条件和性能预算",
+      "acceptance": "架构决策记录对比预渲染、服务端等方案的抓取、更新、成本及扩展性",
+      "tests": [
+        "用代表页面验证初始 HTML 和深层链接，记录目录结构、依赖与回退选项"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T26",
+      "title": "设计内容模型和测量方案",
+      "phase": "P9",
+      "module": "M8",
+      "requirements": [
+        "R9"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T25",
+        "T18"
+      ],
+      "estimateMinutes": 10,
+      "estimateSource": "template",
+      "uncertainty": "待确认：托管条件和性能预算",
+      "acceptance": "约定路由、版本事实、元数据、发布状态、事件字段、同意条件和保留范围",
+      "tests": [
+        "用一次版本变更和一次拒绝统计推演数据流，检查不采集敏感正文"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T27",
+      "title": "确定部署方案与质量预算",
+      "phase": "P9",
+      "module": "M8",
+      "requirements": [
+        "R9"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T25",
+        "T19"
+      ],
+      "estimateMinutes": 10,
+      "estimateSource": "template",
+      "uncertainty": "待确认：托管条件和性能预算",
+      "acceptance": "环境表区分预览与生产，列域名、HTTPS、缓存、访问控制、性能阈值、告警与回滚责任",
+      "tests": [
+        "检查托管限制与目标设备，明确不达标的停止条件和恢复步骤"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T28",
+      "title": "搭建工程和预览流水线",
+      "phase": "P10",
+      "module": "M9",
+      "requirements": [
+        "R10"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T26",
+        "T27"
+      ],
+      "estimateMinutes": 12,
+      "estimateSource": "template",
+      "uncertainty": "待确认：技术栈与页面复杂度",
+      "acceptance": "锁定依赖、内容校验、构建、预览与产物白名单可复用",
+      "tests": [
+        "干净安装并构建，缺配置和无效内容应失败，检查私有文件未发布"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T29",
+      "title": "开发通用布局与组件",
+      "phase": "P10",
+      "module": "M9",
+      "requirements": [
+        "R10"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T28",
+        "T24"
+      ],
+      "estimateMinutes": 15,
+      "estimateSource": "template",
+      "uncertainty": "待确认：技术栈与页面复杂度",
+      "acceptance": "实现导航、页脚、按钮、图文、移动菜单及错误页",
+      "tests": [
+        "键盘走查焦点、菜单关闭、长标题和无脚本链接"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T30",
+      "title": "实现品牌首页",
+      "phase": "P10",
+      "module": "M9",
+      "requirements": [
+        "R10",
+        "R4"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T29"
+      ],
+      "estimateMinutes": 12,
+      "estimateSource": "template",
+      "uncertainty": "待确认：技术栈与页面复杂度",
+      "acceptance": "首屏展示定位、状态和主要行动，可进入功能和获取页",
+      "tests": [
+        "新访客从首页识别适用人群并找到下一步，检查窄屏首图"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T31",
+      "title": "实现功能详情页",
+      "phase": "P10",
+      "module": "M9",
+      "requirements": [
+        "R10",
+        "R2"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T29"
+      ],
+      "estimateMinutes": 12,
+      "estimateSource": "template",
+      "uncertainty": "待确认：技术栈与页面复杂度",
+      "acceptance": "功能页呈现真实演示、适用范围、版本依据和关联入口",
+      "tests": [
+        "从搜索直达后能核对限制、返回首页并查看教程"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T32",
+      "title": "实现获取与咨询路径",
+      "phase": "P10",
+      "module": "M9",
+      "requirements": [
+        "R10",
+        "R2",
+        "R7"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T29"
+      ],
+      "estimateMinutes": 12,
+      "estimateSource": "template",
+      "uncertainty": "待确认：技术栈与页面复杂度",
+      "acceptance": "按平台和发布状态展示有效下载、试用、咨询或开发说明",
+      "tests": [
+        "模拟无包、不支持平台、渠道失败和正常获取，避免虚假可用或重复提交"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T33",
+      "title": "实现教程、帮助与版本内容",
+      "phase": "P10",
+      "module": "M9",
+      "requirements": [
+        "R10",
+        "R6"
+      ],
+      "status": "Backlog",
+      "priority": "P1",
+      "owner": "待确认",
+      "depends": [
+        "T29"
+      ],
+      "estimateMinutes": 14,
+      "estimateSource": "template",
+      "uncertainty": "待确认：技术栈与页面复杂度",
+      "acceptance": "可维护的内容模板呈现步骤、作者或责任方、更新时间、数据处理说明与版本来源",
+      "tests": [
+        "新增一篇样例验证列表、详情和内链，移除样例后检查无空栏目"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T34",
+      "title": "实现搜索与答案元数据",
+      "phase": "P10",
+      "module": "M4",
+      "requirements": [
+        "R10",
+        "R5",
+        "R6"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T28"
+      ],
+      "estimateMinutes": 14,
+      "estimateSource": "template",
+      "uncertainty": "待确认：技术栈与页面复杂度",
+      "acceptance": "生成独立标题、摘要、规范链接、站点地图、抓取规则和适用的结构化数据",
+      "tests": [
+        "双环境构建检查草稿、404、域名、重复路径及正文一致性，不虚构评分、价格或下载"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T35",
+      "title": "接入最小化转化统计",
+      "phase": "P10",
+      "module": "M11",
+      "requirements": [
+        "R10",
+        "R1"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T30",
+        "T31",
+        "T32",
+        "T33"
+      ],
+      "estimateMinutes": 10,
+      "estimateSource": "template",
+      "uncertainty": "待确认：技术栈与页面复杂度",
+      "acceptance": "按事件表区分渠道、入口曝光、点击和可确认的成功结果",
+      "tests": [
+        "在测试环境验证去重、拒绝采集、失败和无入口分支，不发送真实客户数据"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T36",
+      "title": "全站功能与体验回归",
+      "phase": "P11",
+      "module": "M10",
+      "requirements": [
+        "R11"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T35",
+        "T34"
+      ],
+      "estimateMinutes": 15,
+      "estimateSource": "template",
+      "uncertainty": "待确认：生产权限与发布窗口",
+      "acceptance": "按页面清单交付设备、浏览器、可访问性和性能报告，关联缺陷与修复证据",
+      "tests": [
+        "按预定预算测关键页，覆盖键盘、手机、桌面、断链、表单与渠道异常"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T37",
+      "title": "全站 SEO 与 GEO 验收",
+      "phase": "P11",
+      "module": "M10",
+      "requirements": [
+        "R11",
+        "R5",
+        "R6"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T35",
+        "T34"
+      ],
+      "estimateMinutes": 14,
+      "estimateSource": "template",
+      "uncertainty": "待确认：生产权限与发布窗口",
+      "acceptance": "提交抓取表与答案抽查表，覆盖首发 URL、重定向、状态码、可见正文、规范地址和证据",
+      "tests": [
+        "禁用脚本遍历内链并与 sitemap 对照，检查预览鉴权或可读取的 noindex，分别复核搜索与训练爬虫策略"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T38",
+      "title": "演练部署、监控与回滚",
+      "phase": "P11",
+      "module": "M10",
+      "requirements": [
+        "R11"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T36",
+        "T37"
+      ],
+      "estimateMinutes": 12,
+      "estimateSource": "template",
+      "uncertainty": "待确认：生产权限与发布窗口",
+      "acceptance": "预发布报告列产物版本、配置差异、停止条件、责任人和恢复步骤",
+      "tests": [
+        "模拟故障并恢复上一版本，首次上线演练撤下，复查核心路径与告警"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T39",
+      "title": "作出上线决策",
+      "phase": "P11",
+      "module": "M10",
+      "requirements": [
+        "R11"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T38"
+      ],
+      "estimateMinutes": 6,
+      "estimateSource": "template",
+      "uncertainty": "待确认：生产权限与发布窗口",
+      "acceptance": "发布单记录目标域名、发布版本、渠道、素材与数据使用许可、遗留风险和明确授权",
+      "tests": [
+        "逐项核实授权来源，缺失则阻塞正式发布，仅保留受控预览"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T40",
+      "title": "执行正式部署与线上冒烟测试",
+      "phase": "P11",
+      "module": "M10",
+      "requirements": [
+        "R11"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T39"
+      ],
+      "estimateMinutes": 10,
+      "estimateSource": "template",
+      "uncertainty": "待确认：生产权限与发布窗口",
+      "acceptance": "记录实际发布地址、版本、时间和线上结果，异常按演练方案回退",
+      "tests": [
+        "外网复核 HTTPS、缓存、真实 404、抓取规则、下载或咨询以及监控，禁止用预览结果代替"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T41",
+      "title": "验证站长平台与数据采集",
+      "phase": "P12",
+      "module": "M11",
+      "requirements": [
+        "R12"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T40"
+      ],
+      "estimateMinutes": 8,
+      "estimateSource": "template",
+      "uncertainty": "待确认：观察周期与样本量",
+      "acceptance": "记录目标市场站长平台验证、站点地图提交、关键 URL 抽检及统计状态",
+      "tests": [
+        "保存平台回执和实时事件，区分提交、抓取和收录，缺权限记录阻塞"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T42",
+      "title": "复查首周发现和转化异常",
+      "phase": "P12",
+      "module": "M11",
+      "requirements": [
+        "R12"
+      ],
+      "status": "Backlog",
+      "priority": "P1",
+      "owner": "待确认",
+      "depends": [
+        "T41"
+      ],
+      "estimateMinutes": 10,
+      "estimateSource": "template",
+      "uncertainty": "待确认：观察周期与样本量",
+      "acceptance": "首周报告区分索引障碍、页面异常、渠道失效与样本不足",
+      "tests": [
+        "对照生产访问日志、站长工具及转化事件，定位异常页面和负责人"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T43",
+      "title": "建立首个完整观察周期基线",
+      "phase": "P12",
+      "module": "M11",
+      "requirements": [
+        "R12",
+        "R1",
+        "R5",
+        "R6"
+      ],
+      "status": "Backlog",
+      "priority": "P1",
+      "owner": "待确认",
+      "depends": [
+        "T42"
+      ],
+      "estimateMinutes": 12,
+      "estimateSource": "template",
+      "uncertainty": "待确认：观察周期与样本量",
+      "acceptance": "按约定周期比较品牌与非品牌曝光点击、AI 引荐、引用准确性和有效转化",
+      "tests": [
+        "按原问题库同条件复测并记录样本数，分母为零标不可测，区分点击和成交"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "T44",
+      "title": "确定下轮实验与版本维护计划",
+      "phase": "P12",
+      "module": "M11",
+      "requirements": [
+        "R12"
+      ],
+      "status": "Backlog",
+      "priority": "P1",
+      "owner": "待确认",
+      "depends": [
+        "T43"
+      ],
+      "estimateMinutes": 8,
+      "estimateSource": "template",
+      "uncertainty": "待确认：观察周期与样本量",
+      "acceptance": "迭代清单列问题、假设、优先级、责任人、指标和复核日期，持续运营另建计划",
+      "tests": [
+        "从一次产品更新反查所有受影响页面，抽查每项实验能追溯到数据或用户反馈"
+      ],
+      "evidence": []
+    }
+  ],
+  "milestones": [
+    {
+      "id": "K1",
+      "title": "立项评审",
+      "tasks": [
+        "T1",
+        "T2"
+      ]
+    },
+    {
+      "id": "K2",
+      "title": "产品事实审查",
+      "tasks": [
+        "T3",
+        "T4",
+        "T5"
+      ]
+    },
+    {
+      "id": "K3",
+      "title": "市场机会评审",
+      "tasks": [
+        "T6",
+        "T7",
+        "T8"
+      ]
+    },
+    {
+      "id": "K4",
+      "title": "定位评审",
+      "tasks": [
+        "T9",
+        "T10"
+      ]
+    },
+    {
+      "id": "K5",
+      "title": "搜索意图评审",
+      "tasks": [
+        "T11",
+        "T12",
+        "T13"
+      ]
+    },
+    {
+      "id": "K6",
+      "title": "答案证据评审",
+      "tasks": [
+        "T14",
+        "T15",
+        "T16"
+      ]
+    },
+    {
+      "id": "K7",
+      "title": "信息架构与路径评审",
+      "tasks": [
+        "T17",
+        "T18",
+        "T19"
+      ]
+    },
+    {
+      "id": "K8",
+      "title": "设计评审",
+      "tasks": [
+        "T20",
+        "T21",
+        "T22",
+        "T23",
+        "T24"
+      ]
+    },
+    {
+      "id": "K9",
+      "title": "架构评审",
+      "tasks": [
+        "T25",
+        "T26",
+        "T27"
+      ]
+    },
+    {
+      "id": "K10",
+      "title": "核心路径交付",
+      "tasks": [
+        "T28",
+        "T29",
+        "T30",
+        "T31",
+        "T32",
+        "T33",
+        "T34",
+        "T35"
+      ]
+    },
+    {
+      "id": "K11",
+      "title": "生产发布验收",
+      "tasks": [
+        "T36",
+        "T37",
+        "T38",
+        "T39",
+        "T40"
+      ]
+    },
+    {
+      "id": "K12",
+      "title": "首轮运营复盘",
+      "tasks": [
+        "T41",
+        "T42",
+        "T43",
+        "T44"
+      ]
+    }
+  ],
+  "risks": [
+    "产品负责人发现版本或价格冲突时撤下对应声明并重审引用页。",
+    "发布负责人在渠道、权限或回滚条件缺失时保持预览隔离，正式发布任务转阻塞。",
+    "运营负责人遇到样本不足时延期复核，不以模拟数据代替线上结论。",
+    "任务估时只计实际操作和测试，调研回复、审批、收录及观测等待另计。"
+  ],
+  "inventory": [],
+  "history": []
+}
