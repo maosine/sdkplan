@@ -62,11 +62,14 @@ export function timePanel(c) {
     '</div><div class="clock-note">' +
     note +
     (c.paused ? ' · 等待恢复后预测完成时间' : c.projectedEnd ? ' · 预计完成 ' + stamp(c.projectedEnd) : '') +
-    ' · 并行执行区间已去重</div>'
+    ' · 并行执行区间已去重' +
+    (c.reviewCount ? ' · ' + c.reviewCount + ' 项计时待核对，未用于估时校准' : '') +
+    '</div>'
   )
 }
 export function taskTime(x) {
   return (
+    (x.timingNote ? '待核对 · ' : '') +
     (x.activeSeconds == null ? '未知' : span(x.activeSeconds)) +
     ' / ' +
     (x.estimateSeconds == null ? '未估时' : span(x.estimateSeconds)) +

@@ -87,6 +87,18 @@ test('整体验收门槛、取消、临时锁与目标冲突', (t) => {
   assert.equal(fs.readFileSync(source, 'utf8'), '保留')
   assert.throws(() => historyItem(root, '../file'))
 })
+test('CLI 自动估时预演不落盘，采用后保留来源', (t) => {
+  const { ok, root } = fixture(t)
+  ok('plan', 'feature', 'L1', '--title', '校准测试')
+  ok('estimate', 'T0', '40')
+  const preview = JSON.parse(ok('estimate', 'T0', 'auto', '--dry-run'))
+  assert.equal(preview.plan.tasks[0].estimateMinutes, 3)
+  assert.equal(catalog(root)[0].plan.tasks[0].estimateMinutes, 40)
+  ok('estimate', 'T0', 'auto')
+  const task = catalog(root)[0].plan.tasks[0]
+  assert.equal(task.estimateMinutes, 3)
+  assert.equal(task.estimateSource, 'template')
+})
 test('轻量列表和估时校准不重新读取历史正文或未变更的当前计划', (t) => {
   const { root } = fixture(t)
   const current = register(root, 'next', '待验收', sample())

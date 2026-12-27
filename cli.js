@@ -2,7 +2,16 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { draft, kit, report, change, validate, reviseTime } from './lib/engine.js'
-import { creationTime, calibrate, catalog, listActive, planFile, checkedRead, managedPlan } from './lib/workspace.js'
+import {
+  autoEstimate,
+  creationTime,
+  calibrate,
+  catalog,
+  listActive,
+  planFile,
+  checkedRead,
+  managedPlan,
+} from './lib/workspace.js'
 import { archivePlan, restorePlan, historyList, historyItem, lifecycle, terminal } from './lib/archive.js'
 import { register, readArchive } from './lib/names.js'
 import { checkpoint } from './lib/history.js'
@@ -192,6 +201,10 @@ try {
       const edit = () => {
         const plan = read()
         plan.createdAt ??= creationTime(plan, file)
+        if (cmd === 'estimate' && b === 'auto') {
+          if (!managedPlan(file, workspace)) throw Error('自动校准仅支持工作区内的计划')
+          return autoEstimate(plan, a, workspace, opt)
+        }
         return cmd === 'update' ? change(plan, a, b, opt) : reviseTime(plan, cmd, a, b, opt)
       }
       if (
@@ -272,7 +285,7 @@ try {
     }
     default:
       out(
-        'node sdkplan/cli.js [--plan 标识] migrate|plans [--history]|history [--plan 标识]|archive [--plan 标识] [--dry-run]|restore --plan 标识 --reason 原因 [--dry-run]|init|plan [new|existing|feature|global|fix] [L1|L2|L3] [--title 名称] [--name 中文文件名] | rename --plan 标识 --name 中文文件名 [--dry-run] | validate | status | next | estimate ID MINUTES | schedule --at ISO_TIME | update ID STATUS [--cascade] [--reason TEXT] [--evidence TEXT] | adapter install|update|remove claude|codex|deepseek [--dry-run] | doctor | dashboard [--port N] [--root DIR] [--file FILE]',
+        'node sdkplan/cli.js [--plan 标识] migrate|plans [--history]|history [--plan 标识]|archive [--plan 标识] [--dry-run]|restore --plan 标识 --reason 原因 [--dry-run]|init|plan [new|existing|feature|global|fix] [L1|L2|L3] [--title 名称] [--name 中文文件名] | rename --plan 标识 --name 中文文件名 [--dry-run] | validate | status | next | estimate ID MINUTES|auto | schedule --at ISO_TIME | update ID STATUS [--cascade] [--reason TEXT] [--evidence TEXT] | adapter install|update|remove claude|codex|deepseek [--dry-run] | doctor | dashboard [--port N] [--root DIR] [--file FILE]',
       )
       if (cmd && cmd !== 'help') process.exitCode = 1
   }

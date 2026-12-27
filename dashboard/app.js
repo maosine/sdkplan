@@ -186,6 +186,7 @@ function detail(id) {
     span(x.pausedSeconds) +
     '</span></p>' +
     [
+      ...(x.timingNote ? [['计时待核对', x.timingNote + '。保留记录，不纳入历史估时。']] : []),
       ['负责人', t.owner],
       ['优先级', priorities[t.priority]],
       [

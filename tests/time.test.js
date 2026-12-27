@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { draft, change, reviseTime, report, validate } from '../lib/engine.js'
+import { summary } from '../lib/archive.js'
 import { timing } from '../lib/time.js'
-import { calibrate } from '../lib/workspace.js'
+import { calibrate, autoEstimate } from '../lib/workspace.js'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -16,6 +17,7 @@ function ready(n = 1) {
   p.tasks = Array.from({ length: n }, (_, i) => ({
     ...t,
     id: 'T' + i,
+    estimateMinutes: 10,
     status: 'Ready',
     owner: '执行者',
     acceptance: '断言通过',
@@ -120,4 +122,47 @@ test('计时使用结构化事件，仍兼容旧版变更记录，拒绝时间�
   assert.equal(report(p).timing.activeSeconds, 30)
   p.history[1].at = at(9)
   assert.throws(() => validate(p), /时间倒序/)
+})
+
+test('AI 初值、同类任务校准及原估算保护', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-estimate-'))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  fs.mkdirSync(path.join(root, 'plans'))
+  const base = ready()
+  assert.deepEqual(
+    ['L1', 'L2', 'L3'].map((level) => draft('feature', level).tasks.map((t) => t.estimateMinutes)),
+    [[3], [2, 6], [3, 10, 4]],
+  )
+  assert.equal(autoEstimate(base, 'T0', root).tasks[0].estimateMinutes, 3)
+  for (const seconds of [65, 110, 1200, 14, 7, 8]) {
+    const p = ready()
+    p.tasks[0].estimateMinutes = 45
+    tick(p, 'T0', 'In Progress', 0)
+    tick(p, 'T0', 'Completed', seconds)
+    tick(p, 'T0', 'Verified', seconds + 1)
+    fs.writeFileSync(path.join(root, 'plans', 'sample' + seconds + '.json'), JSON.stringify(p))
+  }
+  const calibrated = autoEstimate(base, 'T0', root)
+  assert.equal(calibrated.tasks[0].estimateMinutes, 2)
+  assert.equal(calibrated.tasks[0].estimateSource, 'history')
+  assert.match(calibrated.history.at(-1).reason, /3 项/)
+  assert.equal(calibrate(draft('feature', 'L1'), root).tasks[0].estimateMinutes, 2)
+  assert.equal(base.tasks[0].estimateMinutes, 10)
+  base.scheduleStart = at(0)
+  assert.throws(() => autoEstimate(base, 'T0', root), /reason/)
+  assert.equal(calibrate(base, root).tasks[0].estimateMinutes, 10)
+  tick(base, 'T0', 'In Progress', 0)
+  assert.throws(() => autoEstimate(base, 'T0', root, { reason: '复核' }), /已开工/)
+})
+test('批量开工交付保留精确计时和验收结果，但不参与估时训练', () => {
+  const p = ready(2)
+  for (const [i, id] of ['T0', 'T1'].entries()) tick(p, id, 'In Progress', i)
+  for (const [i, id] of ['T0', 'T1'].entries()) tick(p, id, 'Completed', 456 + i)
+  for (const [i, id] of ['T0', 'T1'].entries()) tick(p, id, 'Verified', 500 + i)
+  const r = report(p)
+  assert.equal(r.timing.reviewCount, 2)
+  assert.equal(r.timing.activeSeconds, 457)
+  assert.equal(r.timing.byId.T0.activeSeconds, 456)
+  assert.equal(r.acceptance, 100)
+  assert.deepEqual(summary('test', 'demo.json', p, r).samples, [])
 })

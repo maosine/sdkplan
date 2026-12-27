@@ -28,7 +28,7 @@ try {
   await page.goto('http://127.0.0.1:' + server.address().port)
   await page.click('.plan')
   await page.waitForSelector('.stat')
-  assert.match(await page.innerText('.time-panel'), /10分/)
+  assert.match(await page.innerText('.time-panel'), /3分钟/)
   assert.match(await page.innerText('.stat:last-child'), /首次开工/)
   assert.equal(await page.locator('nav button').count(), 3)
   assert.doesNotMatch(await page.innerText('nav'), /看板|时间线/)
@@ -67,7 +67,7 @@ try {
   await page.click('[data-page="0"]')
   const live = JSON.parse(fs.readFileSync('examples/fix.json'))
   Object.assign(live.tasks[0], {
-    estimateMinutes: 10,
+    estimateMinutes: p.tasks[0].estimateMinutes,
     status: 'Verified',
     actualStart: '2026-01-01',
     actualEnd: '2026-01-01',
