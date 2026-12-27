@@ -18,6 +18,7 @@ import { checkpoint } from './lib/history.js'
 import { legacy, hasLegacy, ensureWorkspace } from './lib/storage.js'
 import { migrate } from './lib/migrate.js'
 import { adapt, targets } from './lib/adapter.js'
+import { splitTask, guard, linkStatus, syncParent, relations, updateRelations } from './lib/relations.js'
 const args = [],
   opt = {}
 try {
@@ -40,6 +41,7 @@ try {
         '--reason',
         '--evidence',
         '--example',
+        '--child',
       ].includes(a) &&
       argv.length &&
       !argv[0].startsWith('--') &&
@@ -52,6 +54,7 @@ try {
   const [cmd, a, b] = args,
     root = path.resolve(opt.root || path.dirname(kit)),
     workspace = path.join(root, '.sdkplan')
+  if (opt.child && cmd !== 'split') throw Error('--child 仅用于 split')
   if (opt.name && (!['plan', 'init', 'rename'].includes(cmd) || opt.file))
     throw Error('--name 仅用于按标识创建计划或改名')
   if (opt.history && cmd !== 'plans') throw Error('--history 仅用于 plans')
@@ -72,7 +75,19 @@ try {
     throw Error('请使用业务项目 .sdkplan 目录，不要写入旧工具工作区')
   if (
     opt.dry &&
-    !['adapter', 'init', 'plan', 'update', 'rename', 'estimate', 'schedule', 'archive', 'restore'].includes(cmd)
+    ![
+      'adapter',
+      'init',
+      'plan',
+      'update',
+      'rename',
+      'estimate',
+      'schedule',
+      'archive',
+      'restore',
+      'split',
+      'sync',
+    ].includes(cmd)
   )
     throw Error('该命令不支持 --dry-run')
   if (opt.cascade && (cmd !== 'update' || b !== 'In Progress')) throw Error('--cascade 仅用于任务返工')
@@ -119,6 +134,36 @@ try {
     return { file, id, p }
   }
   switch (cmd) {
+    case 'horizon': {
+      if (!opt.plan || inArchive || !['roadmap', 'execution', 'unset'].includes(a) || b)
+        throw Error('请指定 horizon roadmap|execution|unset --plan 当前计划')
+      read()
+      const state = relations(workspace)
+      const old = state.rows?.find((r) => r.id === chosen)
+      out(
+        updateRelations(
+          workspace,
+          {
+            id: chosen,
+            revision: state.revision,
+            parent: old?.parent || '',
+            depends: old?.depends || [],
+            horizon: a === 'unset' ? '' : a,
+          },
+          new Set([chosen]),
+        ),
+      )
+      break
+    }
+    case 'split':
+      if (!opt.plan || !opt.child || !a || b || inArchive)
+        throw Error('请指定 split 任务编号 --plan 当前计划 --child 子计划标识 --title 中文名称')
+      out(splitTask(workspace, { parent: chosen, task: a, id: opt.child, title: opt.title }, !!opt.dry))
+      break
+    case 'sync':
+      if (!opt.plan) throw Error('请指定子计划 --plan 标识')
+      out(syncParent(workspace, chosen, opt.dry) || '无需同步')
+      break
     case 'rename': {
       if (!opt.plan || !opt.name) throw Error('改名请指定 --plan 标识 --name 中文文件名')
       const target = register(workspace, opt.plan, opt.name, undefined, opt.dry)
@@ -188,6 +233,13 @@ try {
     case 'next': {
       const p = read(),
         r = report(p)
+      const managed = !inArchive && managedPlan(file, workspace)
+      if (managed && cmd !== 'validate') {
+        const links = linkStatus(workspace, managed)
+        if (links.source || links.waiting.length || links.children.length || links.horizon) r.links = links
+        if (links.waiting.length) r.next = []
+        else r.next = r.next.filter((t) => !links.children.some((c) => c.task === t.id && !c.passed))
+      }
       if (cmd === 'validate' && !inArchive && terminal(lifecycle(p, r))) {
         const id = managedPlan(file, workspace)
         if (id) archivePlan(workspace, id)
@@ -200,6 +252,8 @@ try {
     case 'update': {
       const edit = () => {
         const plan = read()
+        const managed = managedPlan(file, workspace)
+        if (cmd === 'update' && managed) guard(workspace, managed, a, b)
         plan.createdAt ??= creationTime(plan, file)
         if (cmd === 'estimate' && b === 'auto') {
           if (!managedPlan(file, workspace)) throw Error('自动校准仅支持工作区内的计划')
@@ -235,7 +289,16 @@ try {
           if (readArchive(workspace).has(saved.id)) out('已归档 ' + saved.id)
           else throw Error('状态已保存，自动归档失败，请运行 archive 重试。' + e.message)
         }
-      } else out(file)
+      } else {
+        if (saved.id && cmd === 'update' && b === 'In Progress') {
+          try {
+            syncParent(workspace, saved.id)
+          } catch (e) {
+            throw Error('任务已保存，父任务同步失败，请运行 sync --plan ' + saved.id + '。' + e.message)
+          }
+        }
+        out(file)
+      }
       break
     }
     case 'adapter':
@@ -285,7 +348,7 @@ try {
     }
     default:
       out(
-        'node sdkplan/cli.js [--plan 标识] migrate|plans [--history]|history [--plan 标识]|archive [--plan 标识] [--dry-run]|restore --plan 标识 --reason 原因 [--dry-run]|init|plan [new|software-site|existing|feature|global|fix] [L1|L2|L3] [--title 名称] [--name 中文文件名] | rename --plan 标识 --name 中文文件名 [--dry-run] | validate | status | next | estimate ID MINUTES|auto | schedule --at ISO_TIME | update ID STATUS [--cascade] [--reason TEXT] [--evidence TEXT] | adapter install|update|remove claude|codex|deepseek [--dry-run] | doctor | dashboard [--port N] [--root DIR] [--file FILE]',
+        'node sdkplan/cli.js [--plan 标识] migrate|plans [--history]|history [--plan 标识]|archive [--plan 标识] [--dry-run]|restore --plan 标识 --reason 原因 [--dry-run]|init|plan [new|software-site|existing|feature|global|fix] [L1|L2|L3] [--title 名称] [--name 中文文件名] | split TASK --child ID --title 中文名称 | sync | horizon roadmap|execution|unset | rename --plan 标识 --name 中文文件名 [--dry-run] | validate | status | next | estimate ID MINUTES|auto | schedule --at ISO_TIME | update ID STATUS [--cascade] [--reason TEXT] [--evidence TEXT] | adapter install|update|remove claude|codex|deepseek [--dry-run] | doctor | dashboard [--port N] [--root DIR] [--file FILE]',
       )
       if (cmd && cmd !== 'help') process.exitCode = 1
   }

@@ -105,7 +105,7 @@ export function plot(ts, c, zoom, esc, labels, width, groups = []) {
   const range = Math.max(1000, max - min)
   const unit = range < 60000 ? '秒' : range <= 3600000 * 12 ? '分钟' : range <= 3600000 * 72 ? '小时' : '天'
   const title = (a) => (relative ? '起点 + ' + span(Math.round(a / 1000)) : stamp(a))
-  const labelWidth = width < 600 ? 135 : Math.min(320, Math.round(width * 0.32))
+  const labelWidth = width < 600 ? 160 : Math.min(360, Math.max(242, Math.round(width * 0.34)))
   const space = Math.max(180, width - labelWidth - 50)
   let ticks = Math.max(1, Math.min(Math.floor(range / 1000), Math.floor((space * zoom) / 145)))
   if (relative && range % 60000 === 0 && range / ticks >= 60000) {
@@ -159,10 +159,13 @@ export function plot(ts, c, zoom, esc, labels, width, groups = []) {
       const span = Number.isFinite(a)
         ? `<span class="phase-span" style="left:${(100 * (a - min)) / range}%;width:${(100 * (b - a)) / range}%"></span>`
         : ''
-      body += `<div class="plot group" data-phase="${esc(g.id)}">
- <div class="label group-label"><span class="phase-no">${esc(g.index || '')}</span><b>${esc(g.title || '')}</b>${g.state ? `<span class="tag ${esc(g.tone || 'todo')}">${esc(g.state)}</span>` : ''}<span class="group-meta">${esc(g.meta || '')}</span></div>
- <div class="axis group-axis">${span}</div></div>`
-      body += items.map((row) => taskRow(row, true)).join('')
+      const name = esc(g.title || '')
+      const meta = esc(g.meta || '')
+      body += `<button type="button" class="plot group" data-fold-phase="${esc(g.id)}"
+        aria-expanded="${!g.collapsed}" title="${name} · ${meta}">
+ <span class="label group-label"><span class="phase-no">${esc(g.index || '')}</span><b>${name}</b>${g.state ? `<span class="tag ${esc(g.tone || 'todo')}">${esc(g.state)}</span>` : ''}<span class="group-meta">${meta}</span></span>
+ <span class="axis group-axis">${span}</span></button>`
+      if (!g.collapsed) body += items.map((row) => taskRow(row, true)).join('')
     }
     if (!hasOther && rest.length) body += rest.map((row) => taskRow(row, true)).join('')
   } else body = rows.map((row) => taskRow(row, false)).join('')
@@ -174,7 +177,8 @@ export function plot(ts, c, zoom, esc, labels, width, groups = []) {
   const dates = rows.some((row) => row.bars.some((b) => b[2] === 'dates'))
   return `<div class="panel gantt">
  <div class="line"><b>${relative ? '相对排期' : '任务排期 · ' + new Date(min).toLocaleDateString('zh-CN')} · ${unit}</b>
- <div><button data-z="0.5" aria-label="缩小" ${zoom === 1 ? 'disabled' : ''}>−</button> <button data-z="fit">适应窗口</button> <button data-z="2" aria-label="放大" ${zoom === 64 ? 'disabled' : ''}>＋</button></div></div>
+ <div class="chart-tools">${groups.length ? `<div><button data-fold-all="expand" ${groups.every((g) => !g.collapsed) ? 'disabled' : ''}>全部展开</button><button data-fold-all="collapse" ${groups.every((g) => g.collapsed) ? 'disabled' : ''}>全部折叠</button></div>` : ''}
+ <div><button data-z="0.5" aria-label="缩小" ${zoom === 1 ? 'disabled' : ''}>−</button><button data-z="fit">适应窗口</button><button data-z="2" aria-label="放大" ${zoom === 64 ? 'disabled' : ''}>＋</button></div></div></div>
  <div class="legend"><b>任务状态</b>${key}<span class="actual">实际执行</span>${dates ? '<span class="dates">仅日期记录，耗时未知</span>' : ''}</div>
  <div class="scroll" style="--label:${labelWidth}px;--tick:${100 / ticks}%">
  <div class="chart" style="width:calc(var(--label) + (100% - var(--label)) * ${zoom})">

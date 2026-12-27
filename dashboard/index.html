@@ -28,8 +28,10 @@
         <button id="backHistory">← 历史计划</button><span>只读归档</span
         ><button id="reactivate" class="primary">重新激活</button>
       </div>
+      <button id="return-project" class="back-link" hidden></button>
       <h1></h1>
       <p id="goal"></p>
+      <div id="plan-relations"></div>
       <div id="project-bar" hidden>
         <div id="tabs" role="group" aria-label="项目视图"></div>
         <select id="work-filter" aria-label="筛选工作状态" hidden></select>
@@ -106,11 +108,25 @@
   <dialog id="relations" aria-labelledby="rel-title">
     <form id="relation-form">
       <h2 id="rel-title"></h2>
+      <label>规划周期<select name="horizon">
+        <option value="">未分类</option><option value="roadmap">长期路线图</option><option value="execution">短期执行</option>
+      </select></label>
       <label>所属计划<select name="parent"></select></label>
       <fieldset><legend>前置计划（可多选）</legend><div id="prereqs"></div></fieldset>
-      <p>仅影响工作台的层级和依赖提示，任务验收与归档仍按各自计划执行。</p>
+      <p>前置计划须通过验收才能开工。由任务展开的子计划固定关联来源任务。</p>
       <p class="red" role="alert"></p>
       <div class="line"><button type="button" id="cancel-rel">取消</button><button class="primary">保存关系</button></div>
+    </form>
+  </dialog>
+  <dialog id="split" aria-labelledby="split-title">
+    <form id="split-form">
+      <h2 id="split-title">展开为子计划</h2>
+      <p id="split-source"></p>
+      <label>子计划名称<input required name="title" maxlength="120"></label>
+      <label>子计划标识<input required name="id" maxlength="64"></label>
+      <p>生成短期执行草案，继承负责人、验收标准和测试。父任务保留最终验收，来源关联固定。</p>
+      <p role="alert" class="red"></p>
+      <div class="line"><button type="button" id="cancel-split">取消</button><button class="primary">创建子计划</button></div>
     </form>
   </dialog>
   <script type="module" src="/app.js"></script>

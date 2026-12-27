@@ -1,7 +1,7 @@
 import { timing } from './time.js'
 import { span, stamp, timePanel, delayText, taskTime, plot } from './clock.js'
 // A running older server serves updated files but lacks the new module route.
-const { projectView, tabs } = await import('./project.js').catch(() => ({
+const { projectView, tabs, relationPanel } = await import('./project.js').catch(() => ({
   tabs: ['项目总览'],
   projectView: (data) => ({
     description: '项目视图未加载，请重启工作台服务后刷新。现有计划仍可查看。',
@@ -64,7 +64,8 @@ function taskStats(ts) {
   else if (count('Completed')) [state, tone] = ['待验收', 'review']
   else if (verified > 0) [state, tone] = ['部分验收', 'active']
   else if (count('Ready')) [state, tone] = ['待开始', 'ready']
-  const statuses = ['In Progress', 'Blocked', 'Completed', 'Ready', 'Backlog']
+  else if (count('Deferred') && !count('Backlog')) state = '已暂缓'
+  const statuses = ['In Progress', 'Blocked', 'Completed', 'Ready', 'Backlog', 'Deferred', 'Cancelled']
     .filter((status) => count(status))
     .map((status) => labels[status] + ' ' + count(status))
   const next =
@@ -81,7 +82,7 @@ function phaseStats(phase) {
 function phaseCard(phase, index) {
   const x = phaseStats(phase)
   const prefix = { 'In Progress': '进行中', Ready: '待开始', Blocked: '阻塞', Completed: '待验收', Backlog: '待办' }
-  const next = x.next ? (prefix[x.next.status] || '当前') + '：' + x.next.id + ' ' + x.next.title : '暂无任务'
+  const next = x.next ? (prefix[x.next.status] || '当前') + '：' + x.next.id + ' ' + x.next.title : '暂无待推进任务'
   return (
     '<button class="phase-card" data-phase="' +
     esc(phase.id) +
@@ -103,7 +104,7 @@ function phaseCard(phase, index) {
     '</span></span><span class="track"><span style="width:' +
     x.percent +
     '%"></span></span><span class="phase-meta">' +
-    esc(x.statuses.length ? x.statuses.join(' · ') : '全部已验收') +
+    esc(x.statuses.length ? x.statuses.join(' · ') : x.state) +
     '</span><span class="phase-next">' +
     esc(next) +
     '</span><span class="phase-more">查看二级计划 →</span></button>'
@@ -135,7 +136,7 @@ function phaseDetail(phase) {
     x.percent +
     '%"></div></div>' +
     '<p>' +
-    esc(x.statuses.length ? x.statuses.join(' · ') : '全部已验收') +
+    esc(x.statuses.length ? x.statuses.join(' · ') : x.state) +
     '</p></section><h2>二级计划（' +
     x.total +
     ' 项）</h2>' +
@@ -214,7 +215,7 @@ function overview() {
     (p.phases.length
       ? '<section class="phase-section" aria-label="一级计划"><div class="section-head"><div><h2>一级计划</h2><p>共 ' +
         p.phases.length +
-        ' 个阶段。点击任一计划查看其下的二级计划与进展。</p></div><span class="phase-total">已验收 ' +
+        ' 个阶段。点击卡片查看阶段任务，独立子计划在计划树中管理。</p></div><span class="phase-total">本计划已验收 ' +
         r.verified +
         ' / ' +
         r.total +
@@ -231,7 +232,37 @@ function overview() {
     '</div>'
   )
 }
+const foldCache = new Map()
+function ganttFolds() {
+  const key = JSON.stringify(['sdkplan.gantt', active, p.createdAt || p.title, historyMode])
+  if (!foldCache.has(key)) {
+    let saved
+    try {
+      saved = JSON.parse(localStorage.getItem(key))
+    } catch {}
+    foldCache.set(key, new Set(Array.isArray(saved) ? saved : []))
+  }
+  return { key, folded: foldCache.get(key) }
+}
+function foldChart(button) {
+  const { key, folded } = ganttFolds()
+  const phase = button.dataset.foldPhase
+  const ids = phase ? [phase] : ganttGroups(filteredTasks()).map((g) => g.id)
+  const collapse = phase ? !folded.has(phase) : button.dataset.foldAll === 'collapse'
+  for (const id of ids) collapse ? folded.add(id) : folded.delete(id)
+  try {
+    localStorage.setItem(key, JSON.stringify([...folded]))
+  } catch {}
+  const left = $('.gantt .scroll').scrollLeft
+  render()
+  $('.gantt .scroll').scrollLeft = left
+  const focus = phase
+    ? [...document.querySelectorAll('[data-fold-phase]')].find((el) => el.dataset.foldPhase === phase)
+    : $('[data-fold-all]:not(:disabled)')
+  focus?.focus({ preventScroll: true })
+}
 function ganttGroups(ts) {
+  const { folded } = ganttFolds()
   const present = new Set(ts.map((t) => t.phase))
   const groups = p.phases
     .map((phase, index) => {
@@ -248,7 +279,7 @@ function ganttGroups(ts) {
     .filter((group) => present.has(group.id))
   if (ts.some((t) => !p.phases.some((phase) => phase.id === t.phase)))
     groups.push({ id: 'other', index: '', title: '未归属阶段', state: '', tone: 'todo', meta: '' })
-  return groups
+  return groups.map((g) => ({ ...g, collapsed: folded.has(g.id) }))
 }
 function ganttPlot(ts) {
   return plot(ts, r.timing, zoom, esc, labels, $('#view').clientWidth, ganttGroups(ts))
@@ -289,7 +320,13 @@ function render() {
   $('#goal').textContent = levels[p.level] + ' · ' + p.goal
   $('#filters').style.display = page ? 'flex' : 'none'
   const ts = filteredTasks()
-  $('#view').innerHTML = !page ? overview() : !ts.length ? '<p>没有匹配的任务</p>' : page === 1 ? gantt(ts) : taskList(ts)
+  $('#view').innerHTML = !page
+    ? overview()
+    : !ts.length
+      ? '<p>没有匹配的任务</p>'
+      : page === 1
+        ? gantt(ts)
+        : taskList(ts)
 }
 function detail(id) {
   const t = p.tasks.find((t) => t.id === id)
@@ -298,8 +335,18 @@ function detail(id) {
   selected = id
   const x = r.timing.byId[t.id]
   $('#detailTitle').textContent = t.id + ' · ' + t.title
+  const child = data.relations?.rows?.find((row) => row.parent === active && row.task === id)
+  const archived = child ? data.history.findIndex((x) => x.id === child.id) : -1
+  const splitAction = child
+    ? `<button ${archived >= 0 ? 'data-history="' + archived + '"' : 'data-open="' + esc(child.id) + '"'}>查看子计划 · ${esc(child.id)} →</button>`
+    : data.hierarchy && !historyMode && !data.relations?.error && ['Backlog', 'Ready', 'In Progress'].includes(t.status)
+      ? '<button id="split-task">展开为子计划</button>'
+      : ''
   $('article').innerHTML =
+    '<div class="line">' +
     tag(t) +
+    splitAction +
+    '</div>' +
     '<p>执行 / 预估　' +
     timer(t) +
     '</p><p>暂停累计　<span data-pause="' +
@@ -353,6 +400,20 @@ function detail(id) {
 document.onclick = (e) => {
   const b = e.target.closest('button')
   if (!b) return
+  if (b.dataset.foldPhase || b.dataset.foldAll) return foldChart(b)
+  if (b.id === 'cancel-split') return $('#split').close()
+  if (b.id === 'split-task') {
+    const task = p.tasks.find((t) => t.id === selected)
+    const form = $('#split-form')
+    form.dataset.parent = active
+    form.dataset.task = selected
+    form.elements.namedItem('title').value = task.title.slice(0, 112) + '专项'
+    form.elements.namedItem('id').value = (active + '-' + selected.toLowerCase()).slice(-64).replace(/^[-_]+/, '')
+    $('#split-source').textContent = p.title + ' / ' + selected
+    $('#split-form .red').textContent = ''
+    return $('#split').showModal()
+  }
+  if (b.id === 'return-project') return currentPlan('')
   if (b.id === 'cancel-rel') return $('#relations').close()
   if (b.dataset.edit) return editRelations(b.dataset.edit)
   if (b.dataset.open) {
@@ -375,7 +436,12 @@ document.onclick = (e) => {
   }
   if (b.dataset.tab !== undefined || b.id === 'home') {
     tab = Number(b.dataset.tab || 0)
-    return currentPlan('')
+    currentPlan('')
+    if (b.dataset.filter !== undefined && !workFilter.hidden) {
+      workFilter.value = b.dataset.filter
+      portfolio()
+    }
+    return
   }
   if (b.id === 'history' || b.id === 'backHistory') return showHistory()
   if (b.dataset.history !== undefined) return viewHistory(data.history[Number(b.dataset.history)].id)
@@ -520,7 +586,10 @@ function renderBar() {
   if (barMode !== mode) {
     barMode = mode
     $('#tabs').innerHTML = (mode === 'plan' ? views : tabs)
-      .map((name, i) => `<button data-${mode === 'plan' ? 'page' : 'tab'}="${i}" aria-pressed="false">${esc(name)}</button>`)
+      .map(
+        (name, i) =>
+          `<button data-${mode === 'plan' ? 'page' : 'tab'}="${i}" aria-pressed="false">${esc(name)}</button>`,
+      )
       .join('')
     $('#tabs').setAttribute('aria-label', mode === 'plan' ? '计划视图' : '项目视图')
   }
@@ -529,12 +598,19 @@ function renderBar() {
     const i = Number(el.dataset.page ?? el.dataset.tab)
     el.setAttribute('aria-pressed', String(i === current))
   }
-  if (mode === 'project' && [3, 5].includes(tab)) {
+  if (mode === 'project' && [2, 3, 5].includes(tab)) {
     workFilter.hidden = false
     if (workFilter.dataset.tab !== String(tab)) {
       const keys = tab === 3 ? ['In Progress', 'Blocked', 'Completed', 'Ready'] : ['Completed', 'Verified']
       workFilter.innerHTML =
         '<option value="">全部状态</option>' + keys.map((s) => `<option value="${s}">${labels[s]}</option>`).join('')
+      if (tab === 3) {
+        workFilter.add(new Option('待开始 · 可推进', 'Available'))
+        workFilter.add(new Option('待开始 · 等待前置', 'Waiting'))
+      }
+      if (tab === 2)
+        workFilter.innerHTML =
+          '<option value="">全部周期</option><option value="roadmap">长期路线图</option><option value="execution">短期执行</option><option value="unset">未分类</option>'
       workFilter.dataset.tab = String(tab)
     }
   } else workFilter.hidden = true
@@ -563,29 +639,67 @@ function portfolio() {
   markSidebar()
 }
 const relationForm = $('#relation-form')
+$('#split-form').onsubmit = async (e) => {
+  e.preventDefault()
+  const form = e.currentTarget
+  const submit = $('#split-form .primary')
+  submit.disabled = true
+  try {
+    const res = await fetch('/split', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        parent: form.dataset.parent,
+        task: form.dataset.task,
+        ...Object.fromEntries(new FormData(form)),
+      }),
+    })
+    const result = await res.json()
+    if (!res.ok) throw Error(result.error)
+    $('#split').close()
+    currentPlan(result.id)
+  } catch (err) {
+    $('#split-form .red').textContent = err.message
+  } finally {
+    submit.disabled = false
+  }
+}
 function editRelations(id) {
   const plans = data.plans.filter((x) => x.plan && x.id !== id)
   const selected = data.relations.rows?.find((x) => x.id === id)
+  const unavailable = (key) => key && !plans.some((x) => x.id === key)
+  const previous = (key) => {
+    const item = data.history.find((x) => x.id === key)
+    return esc(item ? item.title + ' · ' + item.state + '（归档）' : key + ' · 不可用')
+  }
   relationForm.dataset.id = id
+  relationForm.elements.horizon.value = selected?.horizon || ''
+  relationForm.elements.parent.disabled = Boolean(selected?.task)
   relationForm.dataset.revision = data.relations.revision
   $('#rel-title').textContent = '设置关系 · ' + data.plans.find((x) => x.id === id).plan.title
   relationForm.elements.parent.innerHTML =
     '<option value="">独立计划</option>' +
+    (unavailable(selected?.parent)
+      ? `<option value="${esc(selected.parent)}">${previous(selected.parent)}</option>`
+      : '') +
     plans.map((x) => `<option value="${esc(x.id)}">${esc(x.plan.title)} · ${esc(x.id)}</option>`).join('')
   relationForm.elements.parent.value = selected?.parent || ''
+  const retained = (selected?.depends || []).filter(unavailable)
   $('#prereqs').innerHTML =
-    plans
-      .map(
-        (x) =>
-          `<label><input type="checkbox" name="depends" value="${esc(x.id)}" ${selected?.depends.includes(x.id) ? 'checked' : ''}>${esc(x.plan.title)} · ${esc(x.id)}</label>`,
-      )
-      .join('') || '<p>暂无其他当前计划</p>'
-  const unavailable = [selected?.parent, ...(selected?.depends || [])].filter(
-    (k) => k && !plans.some((x) => x.id === k),
-  )
+    retained
+      .map((key) => `<label><input type="checkbox" name="depends" value="${esc(key)}" checked>${previous(key)}</label>`)
+      .join('') +
+      plans
+        .map(
+          (x) =>
+            `<label><input type="checkbox" name="depends" value="${esc(x.id)}" ${selected?.depends.includes(x.id) ? 'checked' : ''}>${esc(x.plan.title)} · ${esc(x.id)}</label>`,
+        )
+        .join('') || '<p>暂无其他当前计划</p>'
   $('#relation-form .red').textContent =
-    data.relations.error || (unavailable.length ? '保存将解除已归档或不可用的关联 ' + unavailable.join('、') : '')
-  $('#relation-form .primary').disabled = Boolean(data.relations.error)
+    data.relations.error ||
+    (retained.length || unavailable(selected?.parent) ? '已有历史关联默认保留，解除后无法直接重新选择。' : '')
+  $('#relation-form .primary').disabled = Boolean(data.relations.error) || !data.hierarchy
+  if (!data.hierarchy) $('#relation-form .red').textContent = '请重启工作台服务后编辑关联。'
   $('#relations').showModal()
 }
 relationForm.onsubmit = async (e) => {
@@ -600,7 +714,8 @@ relationForm.onsubmit = async (e) => {
       body: JSON.stringify({
         id: relationForm.dataset.id,
         revision: Number(relationForm.dataset.revision),
-        parent: form.get('parent') || '',
+        parent: relationForm.elements.parent.value,
+        horizon: form.get('horizon'),
         depends: form.getAll('depends'),
       }),
     })
@@ -626,6 +741,10 @@ function choose(id, reset = true) {
   }
   const current = historyMode ? archivedItem : data.plans.find((x) => x.id === active)
   $('#archiveInfo').hidden = !archivedItem
+  $('#return-project').hidden = !current?.plan || !data.all || historyMode || !tab
+  $('#return-project').textContent = '← 返回' + tabs[tab]
+  $('#plan-relations').innerHTML =
+    current?.plan && data.all && !historyMode && relationPanel ? relationPanel(data, id, esc) : ''
   const unchanged =
     !reset &&
     p &&
@@ -642,7 +761,8 @@ function choose(id, reset = true) {
   markSidebar()
   if (!p) {
     $('#detail').close()
-    $('article').textContent = $('#view').textContent = $('h1').textContent = $('#goal').textContent = ''
+    $('article').textContent = $('h1').textContent = $('#goal').textContent = ''
+    if (active || historyMode) $('#view').textContent = ''
     if (!active) historyMode ? archivedPortfolio() : portfolio()
     else if (data.all) {
       $('h1').textContent = idLabel(active)
@@ -760,6 +880,9 @@ function offline(message) {
   p = cache = null
   $('#detail').close()
   $('#relations').close()
+  $('#split').close()
+  $('#return-project').hidden = true
+  $('#plan-relations').textContent = ''
   $('#project-bar').hidden = $('#switcher').hidden = true
   $('#filters').style.display = 'none'
   $('article').textContent = $('#view').textContent = $('h1').textContent = $('#goal').textContent = ''
