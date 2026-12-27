@@ -26,6 +26,7 @@ try {
     if (req.url().endsWith('/plans') && req.method() === 'GET') polls++
   })
   await page.goto('http://127.0.0.1:' + server.address().port)
+  await page.click('.plan')
   await page.waitForSelector('.stat')
   assert.match(await page.innerText('.time-panel'), /10分/)
   assert.match(await page.innerText('.stat:last-child'), /首次开工/)
@@ -140,6 +141,17 @@ try {
   assert.doesNotMatch(await page.innerText('.board'), /Backlog|P1/)
   await page.click('#home')
   assert.equal(await page.locator('.plan').count(), 2)
+  assert.match(await page.locator('.plan').first().innerText(), /独立开发计划/)
+  for (const [width, height] of [
+    [1600, 1000],
+    [1024, 720],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const rows = await page.locator('.plan').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()))
+    assert.ok(rows[1].top >= rows[0].bottom && rows[0].right <= width)
+  }
+  await page.setViewportSize({ width: 1280, height: 720 })
   await page.selectOption('#picker', 'default')
   assert.equal(await page.innerText('h1'), '恢复同步')
   await page.click('#newPlan')
@@ -161,6 +173,8 @@ try {
   assert.equal(await page.innerText('h1'), '恢复同步')
   await page.click('#home')
   assert.equal(await page.locator('.plan').count(), 1)
+  await page.click('.plan-issue summary')
+  assert.match(await page.innerText('.plan-issue'), /JSON/)
   await page.click('.plan')
   assert.equal(await page.innerText('h1'), '恢复同步')
   console.log('多计划新建、中文看板、汇总、切换、重名保护和错误隔离通过')

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { draft, kit, report, change, validate, reviseTime } from './lib/engine.js'
-import { calibrate, catalog, listActive, planFile, checkedRead, managedPlan } from './lib/workspace.js'
+import { creationTime, calibrate, catalog, listActive, planFile, checkedRead, managedPlan } from './lib/workspace.js'
 import { archivePlan, restorePlan, historyList, historyItem, lifecycle, terminal } from './lib/archive.js'
 import { register, readArchive } from './lib/names.js'
 import { checkpoint } from './lib/history.js'
@@ -87,6 +87,7 @@ try {
       : checkedRead(cmd === 'dashboard' && !opt.file ? planFile(opt.plan, workspace) : file, workspace, !opt.dry)
   function write(p, create, original) {
     const id = managedPlan(file, workspace)
+    if (create) p.createdAt ??= new Date().toISOString()
     if (create && fs.existsSync(file)) throw Error('计划已存在，禁止覆盖')
     if (id) checkpoint(workspace, id, p, false)
     else validate(p)
@@ -188,7 +189,11 @@ try {
     case 'estimate':
     case 'schedule':
     case 'update': {
-      const edit = () => (cmd === 'update' ? change(read(), a, b, opt) : reviseTime(read(), cmd, a, b, opt))
+      const edit = () => {
+        const plan = read()
+        plan.createdAt ??= creationTime(plan, file)
+        return cmd === 'update' ? change(plan, a, b, opt) : reviseTime(plan, cmd, a, b, opt)
+      }
       if (
         !opt.file &&
         !opt.plan &&

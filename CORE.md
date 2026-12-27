@@ -82,3 +82,7 @@
 在业务根目录运行 node sdkplan/cli.js plans，仅选择匹配的当前计划，再读取相应正文。历史查询用 plans --history 和 history --plan 标识，返工用 restore --plan 标识 --reason 原因。使用非默认路径时替换工具目录并传入 --root 业务根目录。旧版升级先运行 migrate --dry-run 预检和 migrate 迁移。工具目录只存规范和程序。业务项目根目录的 .sdkplan/ 存放计划，计划文件必须使用中文命名。默认计划标识为 default，文件为 .sdkplan/中文名称.json。独立计划使用 .sdkplan/plans/中文名称.json。按 plans 输出的相对路径定位，计划索引.json 记录稳定标识与文件名，和计划一起保存。旧版计划或文件需要改名时使用 rename --plan 标识 --name 中文文件名，先加 --dry-run 预演。任务编号在计划内唯一。多个 Agent 必须共享同一份权威文件，变更按顺序写入。
 
 新目标用 plan 场景 深度 --plan 标识 --title 中文名称起草。默认从标题生成文件名，需要指定时加 --name 中文文件名，省略扩展名。替换模板中的待确认项，明确真实交付条件。执行前运行 validate、next，推进时用 update，交接用 status。以上命令均指定 --plan 标识。结构调整先备份，重读后再写回并校验。字段见 schema/plan.json，示例及安装步骤见 README.md。项目专有的技术栈、命令、目标值和业务流程保存在业务仓库自己的约定与计划里。
+
+### 计划写入检查
+
+新建计划保留工具生成的 createdAt。追加任务遵循 schema/plan.json 的字段和状态枚举。用 update 推进状态，进入 In Progress 前须验收全部前置任务，开工由工具记录 actualStart。结构调整后立即 validate，校验通过再继续执行。

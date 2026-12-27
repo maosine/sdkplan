@@ -20,6 +20,7 @@
     "history"
   ],
   "properties": {
+    "createdAt": { "type": "string", "format": "date-time" },
     "version": { "const": 1 },
     "scenario": { "enum": ["new", "existing", "feature", "global", "fix"] },
     "level": { "enum": ["L1", "L2", "L3"] },

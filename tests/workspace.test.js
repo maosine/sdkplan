@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { catalog, createPlan, planFile } from '../lib/workspace.js'
+import { listActive, catalog, createPlan, planFile } from '../lib/workspace.js'
 import { register, managedPlan } from '../lib/names.js'
 import { serve } from '../lib/server.js'
 import { once } from 'node:events'
@@ -21,7 +21,7 @@ test('independent plans, duplicate protection and isolated errors', (t) => {
   const plans = catalog(root)
   assert.equal(plans.filter((x) => x.error).length, 1)
   assert.equal(plans.find((x) => x.id === '搜索').plan.title, '计划搜索')
-  assert.equal(plans[0].plan.title, '计划default')
+  assert.equal(plans.find((x) => x.id === 'default').plan.title, '计划default')
 })
 test('reject unsafe ids', () => {
   for (const id of ['../files', 'a/b', 'a.b', 'con', 'x y', '', 'a\\b', 'X']) assert.throws(() => planFile(id))
@@ -91,6 +91,33 @@ test('旧计划改名保留标识，索引写入失败时保留原件', (t) => {
   assert.ok(!fs.existsSync(path.join(root, '默认目标.json')))
   t.mock.restoreAll()
   register(root, 'default', '默认目标')
-  assert.equal(catalog(root)[0].file, '默认目标.json')
+  assert.equal(catalog(root).find((x) => x.id === 'default').file, '默认目标.json')
   assert.equal(managedPlan(path.join(root, '默认目标.json'), root), 'default')
+})
+
+test('newest first across cached lists, legacy history, edits and renames', (t) => {
+  const root = temporary(t)
+  const old = createPlan({ id: 'default', title: '旧计划' }, root)
+  const newer = createPlan({ id: 'new', title: '新计划' }, root)
+  const original = JSON.parse(fs.readFileSync(newer)).createdAt
+  assert.ok(Number.isFinite(Date.parse(original)))
+  const legacy = JSON.parse(fs.readFileSync(old))
+  delete legacy.createdAt
+  legacy.history = [{ at: '2020-01-01T00:00:00Z', impact: '开始', reason: '建立计划' }]
+  fs.writeFileSync(old, JSON.stringify(legacy))
+  const check = () => {
+    for (const rows of [catalog(root), listActive(root), listActive(root)]) {
+      assert.deepEqual(
+        rows.map((x) => x.id),
+        ['new', 'default'],
+      )
+      assert.equal(rows[0].createdAt, original)
+      assert.equal(rows[1].createdAt, '2020-01-01T00:00:00.000Z')
+    }
+  }
+  check()
+  legacy.history.push({ at: '2099-01-01T00:00:00Z', impact: '更新', reason: '更改进度' })
+  fs.writeFileSync(old, JSON.stringify(legacy))
+  register(root, 'new', '更名计划')
+  check()
 })

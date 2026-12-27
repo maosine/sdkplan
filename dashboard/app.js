@@ -364,30 +364,31 @@ async function restore() {
     $('#confirmRestore').disabled = false
   }
 }
+function planList(rows, archived = false) {
+  const heading = archived ? '归档时间' : '创建时间'
+  const items = rows
+    .map((x, i) => {
+      const { id, file, plan, error, state } = x
+      if (error)
+        return `<li><details class="plan-issue"><summary>${esc(idLabel(id))} · 待核对</summary><p>${esc(error)}。请用 validate --plan ${esc(id)} 核对计划。</p></details></li>`
+      const m = archived ? x : x.metrics
+      const percent = archived ? (m.total ? Math.round((100 * m.verified) / m.total) : 0) : m.acceptance
+      const date = archived ? x.archivedAt : x.createdAt
+      return `<li><button class="row plan" data-${archived ? 'history' : 'index'}="${i}">
+ <span class="plan-title"><b>${esc(archived ? x.title : plan.title)}</b><span>${esc('.sdkplan/' + file)}</span></span>
+ <span class="plan-date">${esc(stamp(date))}</span>
+ <span><span class="tag">${esc(state)}</span><span class="plan-level">${levels[archived ? x.level : plan.level]}</span></span>
+ <span class="plan-progress">已验收 ${esc(m.verified)} / ${esc(m.total)} · ${percent}%<span class="track"><span style="width:${percent}%"></span></span></span>
+ <span class="plan-info">${archived ? '归档只读' : m.blocked + ' 项阻塞 · <span data-plan-clock="' + i + '">' + delayText(m) + '</span>'}</span>
+ <b class="plan-open">查看 →</b></button></li>`
+    })
+    .join('')
+  return `<section class="panel plans" aria-label="计划列表"><div class="row plan-head" aria-hidden="true"><span>计划名称</span><span>${heading} ↓</span><span>状态</span><span>验收进度</span><span>${archived ? '权限' : '执行情况'}</span><span></span></div><ul>${items}</ul></section>`
+}
 function archivedPortfolio() {
   $('h1').textContent = '历史计划'
-  $('#goal').textContent = '已归档 ' + data.history.length + ' 份。打开后可查看任务、验收证据和计时记录。'
-  $('#view').innerHTML = data.history.length
-    ? '<div class="plans">' +
-      data.history
-        .map(
-          (x, i) =>
-            '<button class="panel plan" data-history="' +
-            i +
-            '">' +
-            line(esc(x.state), esc(idLabel(x.id))) +
-            '<h2>' +
-            esc(x.title) +
-            '</h2><p>' +
-            esc('.sdkplan/' + x.file) +
-            '</p>' +
-            line(esc(x.verified) + ' / ' + esc(x.total) + ' 项已验收', esc(stamp(x.archivedAt))) +
-            line('归档只读', '查看记录 →') +
-            '</button>',
-        )
-        .join('') +
-      '</div>'
-    : '<p>暂无已归档计划。</p>'
+  $('#goal').textContent = '已归档 ' + data.history.length + ' 份，按归档时间从新到旧排列。'
+  $('#view').innerHTML = data.history.length ? planList(data.history, true) : '<p>暂无已归档计划。</p>'
 }
 function portfolio() {
   const valid = data.plans.filter((x) => !x.error)
@@ -401,38 +402,13 @@ function portfolio() {
     ['阻塞任务', sum('blocked')],
   ]
   $('h1').textContent = '当前计划'
-  $('#goal').textContent = '汇总 ' + valid.length + ' 份有效计划，未同步的计划不计入任务统计。'
+  const issues = data.plans.length - valid.length
+  $('#goal').textContent = '按创建时间从新到旧排列。' + (issues ? issues + ' 份计划待核对，暂未计入任务统计。' : '')
   $('#view').innerHTML =
     '<div class="stats">' +
     stats.map(([label, n]) => '<div class="stat"><span>' + label + '</span><strong>' + n + '</strong></div>').join('') +
-    '</div><h2>计划列表</h2><div class="plans">' +
-    data.plans
-      .map(({ id, file, plan, metrics: m, error, state }, index) => {
-        if (error) return '<div class="panel red">' + esc(idLabel(id)) + ' · 数据未同步<br>' + esc(error) + '</div>'
-        return (
-          '<button class="panel plan" data-index="' +
-          index +
-          '">' +
-          line(levels[plan.level] + ' · ' + esc(state), esc(idLabel(id))) +
-          '<h2>' +
-          esc(plan.title) +
-          '</h2><p>' +
-          esc('.sdkplan/' + file) +
-          '</p><p>' +
-          esc(plan.goal) +
-          '</p>' +
-          line((m.passed ? '已通过 · ' : '任务验收率 ') + m.acceptance + '%', m.verified + ' / ' + m.total + ' 项') +
-          track(m.acceptance) +
-          line(
-            m.blocked + ' 项阻塞 · <span data-plan-clock="' + index + '">' + delayText(m) + '</span>',
-            '查看计划 →',
-          ) +
-          '</button>'
-        )
-      })
-      .join('') +
-    '</div>' +
-    (!data.plans.length ? '<p>还没有计划，点击「新建计划」开始。</p>' : '')
+    '</div><h2>计划列表</h2>' +
+    (data.plans.length ? planList(data.plans) : '<p>还没有计划，点击「新建计划」开始。</p>')
 }
 function choose(id, reset = true) {
   active = id
@@ -482,11 +458,13 @@ function choose(id, reset = true) {
   }
   const failed = data.plans.filter((x) => x.error).length
   const missing = active && !current
-  $('#sync').className = failed || missing ? 'red' : ''
+  $('#sync').className = (active && failed) || missing ? 'red' : ''
   $('#sync').textContent =
-    failed || missing
-      ? '数据未同步 · ' + (current?.error || (missing ? '计划已移除' : failed + ' 份计划异常'))
-      : '● 实时同步 · ' + syncedAt
+    !active && failed
+      ? '实时同步 · ' + failed + ' 份待核对'
+      : failed || missing
+        ? '数据未同步 · ' + (current?.error || (missing ? '计划已移除' : failed + ' 份计划异常'))
+        : '● 实时同步 · ' + syncedAt
 }
 $('#picker').onchange = (e) => currentPlan(e.target.value)
 function updateLevelGuide() {
@@ -562,7 +540,7 @@ stream.onmessage = (event) => {
         '<option value="">全部状态</option>' +
         data.statuses.map((x) => '<option value="' + x + '">' + labels[x] + '</option>').join('')
     $('#history').textContent = '历史计划（' + data.history.length + '）'
-    if (first) active = data.initial ?? (data.plans.length === 1 ? data.plans[0].id : '')
+    if (first) active = data.initial ?? (data.all ? '' : 'default')
     first = false
     cache = raw
     if (archivedItem && !data.history.some((x) => x.id === active && x.archivedAt === archivedItem.archivedAt)) {

@@ -159,6 +159,7 @@ input {
   margin: 10px 0 17px;
 }
 .track div,
+.plan .track span,
 .bar {
   height: 100%;
   background: #109786;
@@ -386,32 +387,108 @@ aside {
   color: #142d41;
   text-overflow: ellipsis;
 }
-.plans {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
-  gap: 18px;
+.panel.plans {
+  padding: 0;
+  overflow: hidden;
 }
-.plan {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
+.plans ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.plans .row {
+  grid-template-columns: minmax(0, 2fr) 152px 80px minmax(135px, 1fr) minmax(0, 1.25fr) 56px;
+  min-width: 0;
+  padding: 16px 20px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.plans .plan-head {
+  padding-block: 10px;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+}
+.plans li:last-child .row {
+  border-bottom: none;
+}
+.plan-title b,
+.plan-open {
+  color: inherit;
+}
+.plan-title {
+  color: inherit;
+  font-size: 16px;
+}
+.plan-title span,
+.plan-level {
+  display: block;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.plan .track,
+.plan .track span {
+  display: block;
+}
+.plan .track {
+  margin: 6px 0 0;
+  height: 5px;
+}
+.plan:focus-visible {
+  outline-offset: -3px;
+}
+.plan-issue {
+  padding: 15px 20px;
+}
+.plan-issue summary {
+  cursor: pointer;
+}
+.plan-issue p {
+  margin: 8px 0;
   overflow-wrap: anywhere;
 }
-.plan h2 {
-  font-size: 20px;
-  margin: 17px 0 7px;
+@media (max-width: 1150px) {
+  .plans .row {
+    grid-template-columns: minmax(0, 1fr) 85px 160px 60px;
+    gap: 4px 10px;
+  }
+  .plans .plan-head {
+    display: none;
+  }
+  .plan-title {
+    grid-column: 1/3;
+  }
+  .plan-date {
+    grid-column: 3/4;
+  }
+  .plan-open {
+    grid-area: 1/4;
+  }
+  .plan-info {
+    grid-area: 2/1;
+  }
+  .plan-progress {
+    grid-area: 2/3/3/5;
+  }
 }
-.plan p {
-  flex: 1;
-  margin-bottom: 22px;
-}
-.plan .line:first-child {
-  color: #08786b;
-}
-.plan:hover {
-  background: white;
-  border-color: #0c9e8e;
-  box-shadow: 0 4px 16px #113a4510;
+@media (max-width: 600px) {
+  .plans .row {
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+    padding: 14px;
+  }
+  .plan-title,
+  .plan-info {
+    grid-column: 1/-1;
+    grid-row: auto;
+  }
+  .plan-date {
+    grid-area: 2/1;
+  }
+  .plan-open {
+    grid-area: 2/2;
+  }
+  .plan-progress {
+    grid-area: 3/1;
+  }
 }
 form input,
 form select {
