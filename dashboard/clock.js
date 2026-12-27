@@ -82,7 +82,32 @@ function calendar(from, to) {
   end.setDate(end.getDate() + 1)
   return [Date.parse(from + 'T00:00:00'), end.getTime()]
 }
-export function plot(ts, c, zoom, esc, labels, width, groups = []) {
+// Flatten iteratively so display depth is independent of the JavaScript call stack.
+export function outline(tasks, folded = new Set()) {
+  const ids = new Set(tasks.map((t) => t.id))
+  const children = new Map()
+  for (const t of tasks) {
+    const key = ids.has(t.parentTask) ? t.parentTask : ''
+    if (!children.has(key)) children.set(key, [])
+    children.get(key).push(t)
+  }
+  const stack = (children.get('') || []).map((t) => ({ t, depth: 0 })).reverse()
+  const result = []
+  while (stack.length) {
+    const { t, depth } = stack.pop()
+    const subs = children.get(t.id) || []
+    const collapsed = folded.has('task:' + t.id)
+    result.push({ t, depth, count: subs.length, collapsed })
+    if (!collapsed) for (let i = subs.length - 1; i >= 0; i--) stack.push({ t: subs[i], depth: depth + 1 })
+  }
+  return result
+}
+export function branchToggle({ t, count, collapsed }, code = t.displayCode || t.id) {
+  return count
+    ? `<button type="button" class="branch-toggle" data-fold-task="${t.id}" aria-expanded="${!collapsed}" aria-label="${collapsed ? '展开' : '折叠'} ${code} 的 ${count} 个子任务"></button>`
+    : ''
+}
+export function plot(ts, c, zoom, esc, labels, width, groups = [], folded = new Set()) {
   const relative = !ts.some((t) => t.start || t.actualStart || c.byId[t.id].plannedStart || c.byId[t.id].runs.length)
   const rows = ts.map((t) => {
     const x = c.byId[t.id],
@@ -135,11 +160,36 @@ export function plot(ts, c, zoom, esc, labels, width, groups = []) {
         : (type === 'actual' ? '实际执行 ' : '计划 ') + title(a) + ' — ' + title(b))
     return `<button data-id="${t.id}" aria-label="${esc(t.title)} ${text}" title="${text}" class="bar ${type}" style="left:${(100 * (a - min)) / range}%;width:${(100 * (b - a)) / range}%"></button>`
   }
-  const taskRow = ({ t, x, bars }, child) => {
-    const name = esc(t.id + ' ' + t.title)
+  const indexed = new Map(rows.map((row) => [row.t.id, row]))
+  const ranges = new Map()
+  if (ts.some((t) => t.parentTask)) {
+    for (const { t } of outline(ts).reverse()) {
+      const extent = ranges.get(t.id) || [Infinity, -Infinity]
+      for (const [start, end] of indexed.get(t.id).bars) {
+        extent[0] = Math.min(extent[0], start)
+        extent[1] = Math.max(extent[1], end)
+      }
+      ranges.set(t.id, extent)
+      if (t.parentTask) {
+        const parent = ranges.get(t.parentTask) || [Infinity, -Infinity]
+        ranges.set(t.parentTask, [Math.min(parent[0], extent[0]), Math.max(parent[1], extent[1])])
+      }
+    }
+  }
+  const taskRow = ({ t, x, bars }, child, node) => {
+    const name = esc((t.displayCode || t.id) + ' ' + t.title)
+    const nested = node && (node.depth || node.count)
+    const toggle = nested ? branchToggle(node) : ''
+    const depth = nested ? `<span class="depth-tag">${node.depth + 2}级</span>` : ''
+    const extent = node?.collapsed && node.count && ranges.get(t.id)
+    const summary =
+      extent && Number.isFinite(extent[0])
+        ? `<span class="branch-range" title="含子任务 · ${title(extent[0])} — ${title(extent[1])}" style="left:${(100 * (extent[0] - min)) / range}%;width:${(100 * (extent[1] - extent[0])) / range}%"></span>`
+        : ''
     return `<div class="plot${child ? ' child' : ''}" data-state="${t.status}">
- <button class="label" data-id="${t.id}" title="${name} · ${labels[t.status]} · ${taskTime(x)}"><b>${name}</b><span class="task-meta"><span class="state-label">${labels[t.status]}</span><span class="task-duration">${taskTime(x)}</span></span></button>
- <div class="axis">${bars.map((b) => bar(t, b)).join('') || (t.status === 'Cancelled' ? '<span>已取消</span>' : '<span>未排期</span>')}</div></div>`
+ ${nested ? `<div class="label tree-label" style="--depth:${Math.min(node.depth, 8)}">${toggle}` : ''}
+ <button class="${nested ? 'tree-name' : 'label'}" data-id="${t.id}" title="${name} · ${labels[t.status]} · ${taskTime(x)}">${t.displayCode ? `<span class="task-code">${esc(t.displayCode)}</span><b>${esc(t.title)}</b>` : `<b>${name}</b>`}<span class="task-meta">${depth}<span class="state-label">${labels[t.status]}</span><span class="task-duration">${taskTime(x)}</span></span></button>${nested ? '</div>' : ''}
+ <div class="axis">${summary}${bars.map((b) => bar(t, b)).join('') || (t.status === 'Cancelled' ? '<span>已取消</span>' : '<span>未排期</span>')}</div></div>`
   }
   let body = ''
   if (groups.length) {
@@ -165,7 +215,13 @@ export function plot(ts, c, zoom, esc, labels, width, groups = []) {
         aria-expanded="${!g.collapsed}" title="${name} · ${meta}">
  <span class="label group-label"><span class="phase-no">${esc(g.index || '')}</span><b>${name}</b>${g.state ? `<span class="tag ${esc(g.tone || 'todo')}">${esc(g.state)}</span>` : ''}<span class="group-meta">${meta}</span></span>
  <span class="axis group-axis">${span}</span></button>`
-      if (!g.collapsed) body += items.map((row) => taskRow(row, true)).join('')
+      if (!g.collapsed)
+        body += outline(
+          items.map((row) => row.t),
+          folded,
+        )
+          .map((node) => taskRow(indexed.get(node.t.id), true, node))
+          .join('')
     }
     if (!hasOther && rest.length) body += rest.map((row) => taskRow(row, true)).join('')
   } else body = rows.map((row) => taskRow(row, false)).join('')
@@ -177,7 +233,7 @@ export function plot(ts, c, zoom, esc, labels, width, groups = []) {
   const dates = rows.some((row) => row.bars.some((b) => b[2] === 'dates'))
   return `<div class="panel gantt">
  <div class="line"><b>${relative ? '相对排期' : '任务排期 · ' + new Date(min).toLocaleDateString('zh-CN')} · ${unit}</b>
- <div class="chart-tools">${groups.length ? `<div><button data-fold-all="expand" ${groups.every((g) => !g.collapsed) ? 'disabled' : ''}>全部展开</button><button data-fold-all="collapse" ${groups.every((g) => g.collapsed) ? 'disabled' : ''}>全部折叠</button></div>` : ''}
+ <div class="chart-tools">${groups.length ? `<div><button data-fold-all="expand" ${groups.every((g) => !g.collapsed) && !ts.some((t) => folded.has('task:' + t.parentTask)) ? 'disabled' : ''}>全部展开</button><button data-fold-all="collapse" ${groups.every((g) => g.collapsed) ? 'disabled' : ''}>全部折叠</button></div>` : ''}
  <div><button data-z="0.5" aria-label="缩小" ${zoom === 1 ? 'disabled' : ''}>−</button><button data-z="fit">适应窗口</button><button data-z="2" aria-label="放大" ${zoom === 64 ? 'disabled' : ''}>＋</button></div></div></div>
  <div class="legend"><b>任务状态</b>${key}<span class="actual">实际执行</span>${dates ? '<span class="dates">仅日期记录，耗时未知</span>' : ''}</div>
  <div class="scroll" style="--label:${labelWidth}px;--tick:${100 / ticks}%">

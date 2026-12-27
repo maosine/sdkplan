@@ -1,0 +1,38 @@
+{
+  "goal": "用户可以将选中会话导出为可阅读的文本",
+  "scope": "当前账号可见的单个会话，保留顺序与中文",
+  "nonGoals": "附件、定时导出和跨账号读取",
+  "source": "模拟需求单 EX-01",
+  "phases": [
+    {
+      "title": "明确导出约定",
+      "tasks": [
+        {
+          "key": "format",
+          "title": "确认文本样例",
+          "owner": "开发者",
+          "minutes": 3,
+          "uncertainty": "跨平台换行需核对",
+          "acceptance": "样例标出时间、发送者和正文的顺序",
+          "test": "用两条含中文和换行的消息对照样例"
+        }
+      ]
+    },
+    {
+      "title": "交付导出功能",
+      "tasks": [
+        {
+          "title": "验收完整导出流程",
+          "after": ["format"],
+          "minutes": 2,
+          "acceptance": "从会话入口生成的文件只含当前会话且符合样例",
+          "test": "在两个会话间切换导出并逐份比对",
+          "children": [
+            {"title": "生成文本内容", "minutes": 4, "key": "text", "acceptance": "按时间排序且中文无损", "test": "对照样例比较输出"},
+            {"title": "接入下载入口", "minutes": 3, "after": ["text"], "acceptance": "点击后保存所选会话", "test": "打开下载文件核对会话内容"}
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -25,8 +25,8 @@ test('任务展开后工作台按周期筛选，执行汇总不重复展示来�
     },
   }
   const helpers = { esc: String, tag: (t) => t.status, track: String, stamp: String, planList: () => '' }
-  assert.equal(projectIndex(data).summary('main').total, 3)
-  assert.match(projectView(data, 0, '', helpers).body, /0 \/ 3/)
+  assert.equal(projectIndex(data).summary('main').total, 7)
+  assert.match(projectView(data, 0, '', helpers).body, /0 \/ 7/)
   assert.doesNotMatch(projectView(data, 2, 'execution', helpers).body, /data-open="main"/)
   assert.doesNotMatch(projectView(data, 2, 'roadmap', helpers).body, /data-open="part"/)
   assert.doesNotMatch(projectView(data, 3, 'Available', helpers).body, /data-open="main"/)
@@ -54,12 +54,12 @@ test('多级汇总包含历史子计划，不重复计入共享依赖，区分�
     },
   }
   const index = projectIndex(data)
-  assert.deepEqual(index.summary('root'), { total: 7, verified: 3, blocked: 0, archived: 1, missing: 0, passed: false })
-  assert.equal(index.summary('consumer').total, 2)
+  assert.deepEqual(index.summary('root'), { total: 11, verified: 3, blocked: 0, archived: 1, missing: 0, passed: false })
+  assert.equal(index.summary('consumer').total, 4)
   assert.deepEqual(index.waiting('consumer'), ['stop', 'missing'])
   assert.equal(index.state('done'), '已通过')
   assert.equal(index.state('stop'), '已取消')
-  assert.match(relationPanel(data, 'root', String), /3 \/ 7/)
+  assert.match(relationPanel(data, 'root', String), /3 \/ 11/)
   assert.match(relationPanel(data, 'child', String), /data-history="0"/)
   plans[2].plan.tasks[0].status = 'Ready'
   const helpers = { esc: String, tag: (t) => t.status, track: String, stamp: String, planList: () => '' }
@@ -106,7 +106,7 @@ test('项目视图保留同编号任务的所属计划，异常计划不计入�
   const helpers = { esc: String, tag: (t) => t.status, track: String, stamp: String, planList: () => '' }
   const views = tabs.map((_, i) => projectView(data, i, '', helpers))
   assert.match(views[0].description, /1 份异常/)
-  assert.match(views[0].body, /0 \/ 4/)
+  assert.match(views[0].body, /0 \/ 8/)
   assert.match(views[1].body, /1 个子计划/)
   for (const id of ['a', 'b']) assert.ok(views[2].body.includes('data-open="' + id + '" data-task="T0"'))
   assert.match(views[3].body, /没有符合条件/)

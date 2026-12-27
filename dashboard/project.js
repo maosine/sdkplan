@@ -1,3 +1,4 @@
+import { outline } from './clock.js'
 export const tabs = ['项目总览', '计划树', '路线图', '当前执行', '依赖关系', '交付物']
 const descriptions = [
   '汇总当前工作区的有效计划，按任务数计算验收进度。',
@@ -94,7 +95,7 @@ export function relationPanel(data, id, esc) {
     keys.length ? `<div class="rel-row"><b>${label}</b>${keys.map(link).join('')}</div>` : ''
   return `<div class="panel rel-panel">
     ${subs.length ? `<div class="rel-row"><b>含子计划</b>已验收 ${s.verified} / ${s.total} 项 · 阻塞 ${s.blocked} 项 · 归档 ${s.archived} 份${s.missing ? ' · 未计入 ' + s.missing + ' 份异常计划' : ''}</div>` : ''}
-    ${row('所属计划', parent ? [parent] : [])}${links.get(id)?.task ? `<button data-open="${esc(parent)}" data-task="${esc(links.get(id).task)}">来源任务 ${esc(links.get(id).task)} →</button>` : ''}${row('子计划', subs)}${row('前置计划', deps)}
+    ${row('所属计划', parent ? [parent] : [])}${links.get(id)?.task ? `<button data-open="${esc(parent)}" data-task="${esc(links.get(id).task)}">来源任务 ${esc(active.get(parent)?.metrics?.codes?.tasks?.[links.get(id).task]?.code || links.get(id).task)} →</button>` : ''}${row('子计划', subs)}${row('前置计划', deps)}
     ${waiting(id).length ? '<p class="red">前置计划尚未通过，请先核对依赖。</p>' : ''}</div>`
 }
 export function projectView(data, tab, filter, { esc, tag, track, stamp, planList }) {
@@ -103,20 +104,45 @@ export function projectView(data, tab, filter, { esc, tag, track, stamp, planLis
   const delegated = new Set(
     [...links.values()].filter((r) => r.task && byId.has(r.id)).map((r) => r.parent + ':' + r.task),
   )
-  const proxy = (x, t) => delegated.has(x.id + ':' + t.id) && ['Ready', 'In Progress'].includes(t.status)
+  const parents = new Set(
+    plans.flatMap((x) =>
+      x.plan.tasks
+        .filter((t) => t.parentTask && !['Verified', 'Cancelled'].includes(t.status))
+        .map((t) => x.id + ':' + t.parentTask),
+    ),
+  )
+  const proxy = (x, t) =>
+    (delegated.has(x.id + ':' + t.id) || parents.has(x.id + ':' + t.id)) && ['Ready', 'In Progress'].includes(t.status)
   const tasks = plans.flatMap((x) => x.plan.tasks.map((t) => ({ x, t })))
   const readyGroup = (x) => (data.relations?.error || waiting(x.id).length ? 'Waiting' : 'Available')
   const count = (s) => tasks.filter(({ t }) => t.status === s).length
   const jump = (x) => `<button class="jump" data-open="${esc(x.id)}">${esc(x.plan.title)}</button>`
   const edit = (x) => `<button class="edit-link" data-edit="${esc(x.id)}">设置关系</button>`
   const task = (x, t) => `<button class="work-item" data-open="${esc(x.id)}" data-task="${esc(t.id)}">
-    <span>${esc(t.id)}</span><b>${esc(t.title)}</b>${tag(t)}<span>${esc(t.owner)}</span></button>`
+    <span title="${esc(t.id)}">${esc(x.metrics?.codes?.tasks?.[t.id]?.code || t.id)}</span><b>${esc(t.title)}</b>${tag(t)}<span>${esc(t.owner)}</span></button>`
   const ref = (id) => {
     if (byId.has(id)) return jump(byId.get(id))
     const i = data.history.findIndex((x) => x.id === id)
     return i < 0
       ? `<span class="red">${esc(id)} · 不可用</span>`
       : `<button data-history="${i}">${esc(data.history[i].title || id)} · 已归档</button>`
+  }
+  function taskTree(x, items) {
+    if (!items.some((t) => t.parentTask)) return items.map((t) => task(x, t)).join('')
+    let html = '',
+      open = 0
+    for (const { t, depth, count } of outline(items)) {
+      while (open > depth) {
+        html += '</details>'
+        open--
+      }
+      if (count) {
+        html += `<details class="nested-group" data-fold="${esc(x.id)}:task:${t.id}" open><summary>${esc(x.metrics?.codes?.tasks?.[t.id]?.code || t.id)} · ${depth + 2}级 · ${esc(t.title)} · ${count} 个子任务</summary>`
+        open++
+      }
+      html += task(x, t)
+    }
+    return html + '</details>'.repeat(open)
   }
   const head = (x) => {
     const pending = waiting(x.id)
@@ -185,7 +211,7 @@ export function projectView(data, tab, filter, { esc, tag, track, stamp, planLis
       const phases = x.plan.phases
         .map((a) => {
           const items = x.plan.tasks.filter((t) => t.phase === a.id)
-          return `<details data-fold="${esc(x.id)}:${esc(a.id)}"><summary>${esc(a.title)} <span>${items.length} 项</span></summary>${items.map((t) => task(x, t)).join('')}</details>`
+          return `<details data-fold="${esc(x.id)}:${esc(a.id)}"><summary>${esc(x.metrics.codes?.phases?.[a.id]?.code || a.id)} ${esc(a.title)} <span>${items.length} 项</span></summary>${taskTree(x, items)}</details>`
         })
         .join('')
       return `<div class="branch">${head(x)}${parent && !byId.has(parent) ? '所属计划 ' + ref(parent) : ''}
@@ -212,7 +238,7 @@ export function projectView(data, tab, filter, { esc, tag, track, stamp, planLis
         const range = dates.length
           ? stamp(new Date(dates[0]).toISOString()) + ' — ' + stamp(new Date(dates.at(-1)).toISOString())
           : '未排期'
-        return `<details class="stage" data-fold="${esc(x.id)}:${esc(a.id)}"><summary><span>${String(i + 1).padStart(2, '0')}</span> ${esc(a.title)} · ${n}/${ts.length} <span>${esc(range)}</span>${track((100 * n) / (ts.length || 1))}</summary>${ts.map((t) => task(x, t)).join('')}</details>`
+        return `<details class="stage" data-fold="${esc(x.id)}:${esc(a.id)}"><summary><span>${esc(x.metrics.codes?.phases?.[a.id]?.code || a.id)}</span> ${esc(a.title)} · ${n}/${ts.length} <span>${esc(range)}</span>${track((100 * n) / (ts.length || 1))}</summary>${taskTree(x, ts)}</details>`
       })
       .join('')}</div>`
   }
@@ -236,7 +262,7 @@ export function projectView(data, tab, filter, { esc, tag, track, stamp, planLis
     const index = new Map(x.plan.tasks.map((t) => [t.id, t]))
     const deps = links.get(x.id)?.depends || []
     const node = (t) =>
-      `<button data-open="${esc(x.id)}" data-task="${esc(t.id)}">${esc(t.id)} · ${esc(t.title)} ${tag(t)}</button>`
+      `<button data-open="${esc(x.id)}" data-task="${esc(t.id)}">${esc(x.metrics?.codes?.tasks?.[t.id]?.code || t.id)} · ${esc(t.title)} ${tag(t)}</button>`
     const rows = x.plan.tasks
       .filter((t) => t.depends.length)
       .map(

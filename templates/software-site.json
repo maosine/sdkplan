@@ -177,7 +177,7 @@
       "priority": "P0",
       "owner": "待确认",
       "depends": [],
-      "estimateMinutes": 8,
+      "estimateMinutes": 2,
       "estimateSource": "template",
       "uncertainty": "待确认：预算和授权范围",
       "acceptance": "立项书列产品阶段、目标市场、预算、人员、周期、域名归属、首版范围及排除项",
@@ -411,7 +411,7 @@
         "T7",
         "T9"
       ],
-      "estimateMinutes": 12,
+      "estimateMinutes": 2,
       "estimateSource": "template",
       "uncertainty": "待确认：搜索数据权限",
       "acceptance": "关键词库覆盖品牌、品类、场景、问题、比较和获取词，标地区、设备、来源与日期",
@@ -482,7 +482,7 @@
         "T9",
         "T3"
       ],
-      "estimateMinutes": 10,
+      "estimateMinutes": 2,
       "estimateSource": "template",
       "uncertainty": "待确认：平台差异和答案波动",
       "acceptance": "按品牌和非品牌意图覆盖选型、功能、限制、价格、隐私和兼容问题",
@@ -863,7 +863,7 @@
       "depends": [
         "T29"
       ],
-      "estimateMinutes": 12,
+      "estimateMinutes": 2,
       "estimateSource": "template",
       "uncertainty": "待确认：技术栈与页面复杂度",
       "acceptance": "首屏展示定位、状态和主要行动，可进入功能和获取页",
@@ -1211,6 +1211,202 @@
         "从一次产品更新反查所有受影响页面，抽查每项实验能追溯到数据或用户反馈"
       ],
       "evidence": []
+    },
+    {
+      "id": "T45",
+      "title": "界定首发受众与场景",
+      "phase": "P1",
+      "module": "M1",
+      "requirements": [
+        "R1"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [],
+      "estimateMinutes": 3,
+      "estimateSource": "template",
+      "uncertainty": "待确认：预算和授权范围",
+      "acceptance": "列出用户、触发场景与目标市场",
+      "tests": [
+        "对照委托要求复核受众"
+      ],
+      "evidence": [],
+      "parentTask": "T1"
+    },
+    {
+      "id": "T46",
+      "title": "确认发布资源与授权",
+      "phase": "P1",
+      "module": "M1",
+      "requirements": [
+        "R1"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [],
+      "estimateMinutes": 3,
+      "estimateSource": "template",
+      "uncertainty": "待确认：预算和授权范围",
+      "acceptance": "列明预算、域名归属和发布责任",
+      "tests": [
+        "查验授权依据并标出缺口"
+      ],
+      "evidence": [],
+      "parentTask": "T1"
+    },
+    {
+      "id": "T47",
+      "title": "收集需求词与变体",
+      "phase": "P5",
+      "module": "M4",
+      "requirements": [
+        "R5"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T7",
+        "T9"
+      ],
+      "estimateMinutes": 5,
+      "estimateSource": "template",
+      "uncertainty": "待确认：搜索数据权限",
+      "acceptance": "词条保留语言、来源和日期",
+      "tests": [
+        "抽查原始样本链接"
+      ],
+      "evidence": [],
+      "parentTask": "T11"
+    },
+    {
+      "id": "T48",
+      "title": "记录结果页竞争格局",
+      "phase": "P5",
+      "module": "M4",
+      "requirements": [
+        "R5"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T7",
+        "T9",
+        "T47"
+      ],
+      "estimateMinutes": 5,
+      "estimateSource": "template",
+      "uncertainty": "待确认：搜索数据权限",
+      "acceptance": "区分内容形式和搜索意图",
+      "tests": [
+        "按相同地区与查询复核样本"
+      ],
+      "evidence": [],
+      "parentTask": "T11"
+    },
+    {
+      "id": "T49",
+      "title": "编写用户问题集",
+      "phase": "P6",
+      "module": "M5",
+      "requirements": [
+        "R6"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T9",
+        "T3"
+      ],
+      "estimateMinutes": 4,
+      "estimateSource": "template",
+      "uncertainty": "待确认：平台差异和答案波动",
+      "acceptance": "包含选型、使用与限制问题",
+      "tests": [
+        "核对问题与用户场景的映射"
+      ],
+      "evidence": [],
+      "parentTask": "T14"
+    },
+    {
+      "id": "T50",
+      "title": "记录模型回答基线",
+      "phase": "P6",
+      "module": "M5",
+      "requirements": [
+        "R6"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T9",
+        "T3",
+        "T49"
+      ],
+      "estimateMinutes": 4,
+      "estimateSource": "template",
+      "uncertainty": "待确认：平台差异和答案波动",
+      "acceptance": "保留模型、日期、原文和引用",
+      "tests": [
+        "按问题逐条核对记录或访问缺口"
+      ],
+      "evidence": [],
+      "parentTask": "T14"
+    },
+    {
+      "id": "T51",
+      "title": "实现首页内容层级",
+      "phase": "P10",
+      "module": "M9",
+      "requirements": [
+        "R10",
+        "R4"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T29"
+      ],
+      "estimateMinutes": 5,
+      "estimateSource": "template",
+      "uncertainty": "待确认：技术栈与页面复杂度",
+      "acceptance": "首屏主张和产品能力与核准稿一致",
+      "tests": [
+        "检查标题层级和可见正文"
+      ],
+      "evidence": [],
+      "parentTask": "T30"
+    },
+    {
+      "id": "T52",
+      "title": "接通首页关键入口",
+      "phase": "P10",
+      "module": "M9",
+      "requirements": [
+        "R10",
+        "R4"
+      ],
+      "status": "Backlog",
+      "priority": "P0",
+      "owner": "待确认",
+      "depends": [
+        "T29"
+      ],
+      "estimateMinutes": 5,
+      "estimateSource": "template",
+      "uncertainty": "待确认：技术栈与页面复杂度",
+      "acceptance": "导航和转化按钮可达",
+      "tests": [
+        "从首页逐个走通目标路径"
+      ],
+      "evidence": [],
+      "parentTask": "T30"
     }
   ],
   "milestones": [
@@ -1219,7 +1415,9 @@
       "title": "立项评审",
       "tasks": [
         "T1",
-        "T2"
+        "T2",
+        "T45",
+        "T46"
       ]
     },
     {
@@ -1254,7 +1452,9 @@
       "tasks": [
         "T11",
         "T12",
-        "T13"
+        "T13",
+        "T47",
+        "T48"
       ]
     },
     {
@@ -1263,7 +1463,9 @@
       "tasks": [
         "T14",
         "T15",
-        "T16"
+        "T16",
+        "T49",
+        "T50"
       ]
     },
     {
@@ -1306,7 +1508,9 @@
         "T32",
         "T33",
         "T34",
-        "T35"
+        "T35",
+        "T51",
+        "T52"
       ]
     },
     {

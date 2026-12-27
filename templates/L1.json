@@ -1,1 +1,10 @@
-["单项交付与验证"]
+{
+  "phases": [
+    "单项交付与验证"
+  ],
+  "minutes": [
+    3
+  ],
+  "parts": [],
+  "stageGates": false
+}

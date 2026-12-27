@@ -67,6 +67,13 @@
     <form>
       <h2>新建计划</h2>
       <label>计划名称<input name="title" required maxlength="120" placeholder="例如：消息批量导出" /></label>
+        <label>预期结果<input name="goal" maxlength="300" placeholder="谁在什么条件下可以完成什么操作" /></label>
+        <details class="brief">
+          <summary>范围与需求来源（可稍后补齐）</summary>
+          <label>本次交付<input name="scope" maxlength="300" placeholder="例如，导出选中会话的文本消息" /></label>
+          <label>不含内容<input name="nonGoals" maxlength="300" placeholder="例如，附件和定时导出" /></label>
+          <label>需求来源<input name="source" maxlength="300" placeholder="委托、问题单或复现记录" /></label>
+        </details>
       <label>计划标识<input name="id" required maxlength="64" placeholder="例如：批量导出" /></label>
       <p>标识用于命令行，可含中文、小写字母、数字、短横线和下划线。</p>
       <label
@@ -97,9 +104,9 @@
       </div>
       <p id="site-guide" hidden>完整计划涵盖产品与竞品研究、SEO、GEO、设计开发、上线和首轮运营。</p>
       <ul id="level-guide">
-        <li data-level="L1"><b>L1 轻量计划</b>新增一个按钮、增加一个筛选条件。</li>
-        <li data-level="L2"><b>L2 标准计划</b>新增一个完整功能模块，涉及多个文件或接口。</li>
-        <li data-level="L3"><b>L3 完整计划</b>大型功能开发，涉及架构、数据库、多模块协同。</li>
+        <li data-level="L1"><b>L1 轻量计划</b>一次可验证的小修复，保留单项。</li>
+        <li data-level="L2"><b>L2 标准计划</b>单项功能，按可验证的结果拆分子任务。</li>
+        <li data-level="L3"><b>L3 完整计划</b>跨模块交付，分阶段复核里程碑和恢复条件。</li>
       </ul>
       <p role="alert" class="red"></p>
       <div class="line"><button type="button" id="cancel">取消</button><button class="primary">创建草案</button></div>
@@ -127,6 +134,28 @@
       <p>生成短期执行草案，继承负责人、验收标准和测试。父任务保留最终验收，来源关联固定。</p>
       <p role="alert" class="red"></p>
       <div class="line"><button type="button" id="cancel-split">取消</button><button class="primary">创建子计划</button></div>
+    </form>
+  </dialog>
+  <dialog id="subtask" aria-labelledby="subtask-title">
+    <form id="subtask-form">
+      <h2 id="subtask-title">添加子任务</h2>
+      <p id="subtask-source"></p>
+      <label>任务名称<input name="title" maxlength="160" required></label>
+      <label>验收标准<input name="acceptance" maxlength="450" placeholder="交付后应当看到什么"></label>
+      <label>验证方法<input name="test" maxlength="450" placeholder="如何复核结果"></label>
+      <label>预估分钟<input name="minutes" type="number" min="1" max="99999" placeholder="仅计本项独立工作量"></label>
+      <p>继承父任务的阶段、模块、负责人和前置任务。缺少验收标准或验证方法时，先保存为待补充的草案。</p>
+      <p role="alert" class="red"></p>
+      <div class="line"><button type="button" id="cancel-subtask">取消</button><button class="primary">创建子任务</button></div>
+    </form>
+  </dialog>
+  <dialog id="phase-code" aria-labelledby="code-title">
+    <form id="phase-code-form">
+      <h2 id="code-title">编辑阶段代号</h2>
+      <label>阶段代号<input name="alias" maxlength="16" pattern="[a-zA-Z][a-zA-Z0-9]{0,15}" placeholder="例如 SEO"></label>
+      <p>用字母开头，可含数字。代号会应用到本阶段全部任务，固定 ID 保持不变。留空恢复默认编号。</p>
+      <p role="alert" class="red"></p>
+      <div class="line"><button type="button" id="cancel-code">取消</button><button class="primary">保存</button></div>
     </form>
   </dialog>
   <script type="module" src="/app.js"></script>

@@ -25,7 +25,7 @@ test('metrics', () => {
   Object.assign(p.tasks[0], { status: 'Blocked', blocker: 'review', start: '2025-01-01', end: '2025-01-02' })
   const r = report(p, '2025-01-03')
   assert.equal(r.blocked, 1)
-  assert.equal(r.waiting, 2)
+  assert.equal(r.waiting, 4)
   assert.deepEqual(r.late, ['T0'])
   assert.equal(r.inventoryCoverage, 0)
   assert.equal(r.passed, false)

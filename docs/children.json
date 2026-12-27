@@ -1,0 +1,4 @@
+[
+  {"title":"整理消息顺序","minutes":2,"acceptance":"相同时间保留原顺序","test":"输入时间相同的两条消息并比较次序"},
+  {"title":"处理文本编码","minutes":1,"acceptance":"中文与换行可还原","test":"用 UTF-8 重新读取输出并对比"}
+]

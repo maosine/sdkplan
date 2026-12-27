@@ -10,13 +10,14 @@ import { serve } from '../lib/server.js'
 import { planFile, readPlan } from '../lib/workspace.js'
 
 test('官网草案覆盖完整生命周期，独立于通用新项目', () => {
-  assert.equal(draft('new', 'L3').tasks.length, 3)
+  assert.equal(draft('new', 'L3').tasks.filter((t) => !t.parentTask).length, 3)
   assert.throws(() => draft('software-site', 'L2'), /L3/)
   const p = validate(draft('software-site'))
   assert.equal(p.scenario, 'new')
   assert.equal(p.level, 'L3')
   assert.equal(p.phases.length, 12)
-  assert.equal(p.tasks.length, 44)
+  assert.equal(p.tasks.filter((t) => !t.parentTask).length, 44)
+  assert.equal(p.tasks.filter((t) => t.parentTask).length, 8)
   assert.equal(report(p).coverage, 100)
   assert.throws(() => change(structuredClone(p), 'T1', 'Ready'), /草案/)
   for (const [i, phase] of p.phases.entries()) {
@@ -27,7 +28,9 @@ test('官网草案覆盖完整生命周期，独立于通用新项目', () => {
   assert.deepEqual(p.tasks.find((t) => t.id === 'T40').depends, ['T39'])
   Object.assign(p, { goal: '模拟目标', scope: '模拟范围' })
   for (const r of p.requirements) r.source = '模拟委托'
-  for (const t of p.tasks) {
+  while (p.tasks.some((t) => t.status !== 'Verified')) {
+    const t = p.tasks.find((t) => t.id === report(p).backlog[0]?.id)
+    assert.ok(t, '草案必须有可推进的任务')
     Object.assign(t, { owner: '模拟执行人', uncertainty: '模拟环境' })
     for (const state of ['Ready', 'In Progress', 'Completed', 'Verified'])
       change(p, t.id, state, { evidence: '合成场景测试通过 ' + t.id })

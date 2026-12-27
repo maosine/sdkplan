@@ -22,6 +22,11 @@
   "properties": {
     "createdAt": { "type": "string", "format": "date-time" },
     "version": { "const": 1 },
+    "numbering": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*(/[A-Za-z][A-Za-z0-9_-]*)?$" },
+      "uniqueItems": true
+    },
     "scenario": { "enum": ["new", "existing", "feature", "global", "fix"] },
     "level": { "enum": ["L1", "L2", "L3"] },
     "title": { "type": "string", "pattern": "\\S" },
@@ -50,6 +55,7 @@
         "additionalProperties": false,
         "required": ["id", "title"],
         "properties": {
+          "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9]{0,15}$" },
           "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$" },
           "title": { "type": "string", "pattern": "\\S" }
         }
@@ -116,6 +122,7 @@
           "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$" },
           "title": { "type": "string", "pattern": "\\S" },
           "phase": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$" },
+          "parentTask": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$" },
           "module": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$" },
           "requirements": {
             "type": "array",

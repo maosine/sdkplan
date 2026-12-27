@@ -274,7 +274,7 @@ input {
   width: 100%;
   display: grid;
   align-items: center;
-  grid-template-columns: 78px minmax(175px, 1fr) 110px 100px minmax(145px, 0.4fr);
+  grid-template-columns: 144px minmax(175px, 1fr) 110px 100px minmax(145px, 0.4fr);
   gap: 10px;
   min-width: 690px;
   border: 0;
@@ -988,7 +988,7 @@ button.stat strong {
   width: 100%;
   flex: 1;
   min-width: 0;
-  grid-template-columns: 54px minmax(0, 1fr) 85px minmax(70px, 14%);
+  grid-template-columns: 132px minmax(0, 1fr) 85px minmax(70px, 14%);
   gap: 8px;
   align-items: center;
   border-color: transparent;
@@ -1081,7 +1081,7 @@ button.stat strong {
     width: 100%;
   }
   .work-item {
-    grid-template-columns: 38px 1fr auto;
+    grid-template-columns: 92px 1fr auto;
     padding: 6px 0;
   }
   .work-item > :last-child {
@@ -1451,6 +1451,20 @@ button.stat strong {
   background: #109786;
   border-radius: 6px;
 }
+.planning-review {
+  padding: 12px 18px;
+  margin-bottom: 16px;
+  overflow-wrap: anywhere;
+}
+.planning-review summary,
+.brief summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #11675e;
+}
+.planning-review > div {
+  margin-top: 6px;
+}
 .task-rows {
   padding: 0 20px 10px;
 }
@@ -1464,5 +1478,141 @@ button.stat strong {
   }
   .task-rows {
     padding: 0 14px 8px;
+  }
+}
+
+/* Multi-level tasks share the same disclosure control in tables and timelines. */
+.task-line {
+  cursor: pointer;
+}
+.task-line:hover {
+  background: #f2f9f8;
+}
+.task-name,
+.tree-label,
+.task-actions,
+.task-path {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.task-name {
+  padding-left: calc(var(--depth) * 17px);
+}
+.task-line [data-id],
+.tree-name,
+.branch-toggle {
+  background: transparent;
+  border: none;
+  padding: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.branch-toggle {
+  flex: 0 0 24px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+}
+.branch-toggle::before {
+  content: '';
+  border: solid #117668;
+  border-width: 0 2px 2px 0;
+  width: 7px;
+  height: 7px;
+  transform: rotate(-45deg);
+}
+.branch-toggle[aria-expanded='true']::before {
+  transform: rotate(45deg);
+}
+.branch-toggle:hover {
+  background: #d8efeb;
+}
+.gantt .plot.child .tree-label {
+  padding-left: calc(4px + var(--depth) * 16px);
+  gap: 2px;
+  background-image: none;
+}
+.tree-name {
+  flex: 1;
+}
+.tree-name:only-child {
+  margin-left: 26px;
+}
+.task-name[style]:has(.depth-tag) > button:only-child {
+  margin-left: 30px;
+}
+.axis .branch-range {
+  top: 6px;
+  height: 4px;
+  background: #55afa1;
+  border-radius: 3px;
+}
+.task-name .depth-tag,
+.tree-label span.depth-tag {
+  display: inline-block;
+  font-size: 11px;
+  color: #186f68;
+  margin: 0 6px 0 0;
+  font-weight: 500;
+}
+.task-name .depth-tag {
+  display: block;
+}
+.task-path,
+.task-actions {
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.task-path button {
+  color: #096c66;
+  padding: 4px 8px;
+  overflow-wrap: anywhere;
+}
+.task-path b {
+  width: 100%;
+}
+.nested-group {
+  margin-left: 12px;
+  border-left: 1px solid #cee4e0;
+  padding-left: 10px;
+}
+#phase-code,
+#subtask {
+  width: min(490px, 94vw);
+}
+#subtask-source {
+  overflow-wrap: anywhere;
+}
+.gantt .plot.child:has(.task-code) {
+  height: auto;
+  min-height: 78px;
+}
+.gantt .plot.child .axis {
+  align-self: stretch;
+  height: auto;
+}
+.task-line > button:first-child,
+.label span.task-code {
+  color: #126861;
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.label span.task-code {
+  font-size: 11px;
+  margin: 0 0 2px;
+}
+.gantt .group-label .phase-no {
+  max-width: 8ch;
+}
+@media (max-width: 700px) {
+  .gantt .plot.child .tree-label {
+    padding-left: calc(2px + var(--depth) * 6px);
+  }
+  .nested-group {
+    margin-left: 4px;
+    padding-left: 4px;
   }
 }

@@ -131,7 +131,7 @@ test('AI 初值、同类任务校准及原估算保护', (t) => {
   const base = ready()
   assert.deepEqual(
     ['L1', 'L2', 'L3'].map((level) => draft('feature', level).tasks.map((t) => t.estimateMinutes)),
-    [[3], [2, 6], [3, 10, 4]],
+    [[3], [2, 1, 3, 2], [3, 2, 4, 4, 4]],
   )
   assert.equal(autoEstimate(base, 'T0', root).tasks[0].estimateMinutes, 3)
   for (const seconds of [65, 110, 1200, 14, 7, 8]) {

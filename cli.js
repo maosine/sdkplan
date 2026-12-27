@@ -1,4 +1,6 @@
+import { applyBrief } from './lib/planning.js'
 import fs from 'node:fs'
+import { codes, setPhaseCode } from './lib/codes.js'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { draft, kit, report, change, validate, reviseTime } from './lib/engine.js'
@@ -18,7 +20,16 @@ import { checkpoint } from './lib/history.js'
 import { legacy, hasLegacy, ensureWorkspace } from './lib/storage.js'
 import { migrate } from './lib/migrate.js'
 import { adapt, targets } from './lib/adapter.js'
-import { splitTask, guard, linkStatus, syncParent, relations, updateRelations } from './lib/relations.js'
+import {
+  addTree,
+  addSubtask,
+  splitTask,
+  guard,
+  linkStatus,
+  syncParent,
+  relations,
+  updateRelations,
+} from './lib/relations.js'
 const args = [],
   opt = {}
 try {
@@ -40,8 +51,12 @@ try {
         '--name',
         '--reason',
         '--evidence',
+        '--brief',
         '--example',
         '--child',
+        '--minutes',
+        '--acceptance',
+        '--test',
       ].includes(a) &&
       argv.length &&
       !argv[0].startsWith('--') &&
@@ -54,12 +69,17 @@ try {
   const [cmd, a, b] = args,
     root = path.resolve(opt.root || path.dirname(kit)),
     workspace = path.join(root, '.sdkplan')
+  if (opt.brief && (!['plan', 'init'].includes(cmd) || opt.example)) throw Error('--brief 仅用于新计划')
+  const inputJSON = (name) => JSON.parse(fs.readFileSync(path.resolve(root, name), 'utf8').replace(/^\uFEFF/, ''))
   if (opt.child && cmd !== 'split') throw Error('--child 仅用于 split')
+  if ((opt.minutes || opt.acceptance || opt.test) && cmd !== 'subtask') throw Error('子任务参数仅用于 subtask')
   if (opt.name && (!['plan', 'init', 'rename'].includes(cmd) || opt.file))
     throw Error('--name 仅用于按标识创建计划或改名')
   if (opt.history && cmd !== 'plans') throw Error('--history 仅用于 plans')
   if (['restore', 'archive', 'history'].includes(cmd) && opt.file) throw Error('归档操作仅支持工作区计划标识')
-  const edits = ['update', 'estimate', 'schedule'].includes(cmd)
+  const edits = ['update', 'estimate', 'schedule', 'number', 'phase-code'].includes(cmd)
+  if (cmd === 'number' && args.length !== 1) throw Error('number 不接受额外参数')
+  if (cmd === 'phase-code' && args.length !== 3) throw Error('请指定 phase-code 阶段 代号')
   if (opt.at && cmd !== 'schedule') throw Error('--at 仅用于 schedule')
   if ((cmd === 'estimate' && args.length !== 3) || (cmd === 'schedule' && args.length !== 1))
     throw Error('请使用 estimate 任务编号 分钟数 或 schedule --at 带时区时间')
@@ -86,6 +106,10 @@ try {
       'archive',
       'restore',
       'split',
+      'tree',
+      'subtask',
+      'number',
+      'phase-code',
       'sync',
     ].includes(cmd)
   )
@@ -110,6 +134,7 @@ try {
       ? historyItem(workspace, chosen).plan
       : checkedRead(cmd === 'dashboard' && !opt.file ? planFile(opt.plan, workspace) : file, workspace, !opt.dry)
   function write(p, create, original) {
+    codes(p, true)
     const id = managedPlan(file, workspace)
     if (create) p.createdAt ??= new Date().toISOString()
     if (create && fs.existsSync(file)) throw Error('计划已存在，禁止覆盖')
@@ -155,6 +180,19 @@ try {
       )
       break
     }
+    case 'quality':
+      if (a || !opt.plan || inArchive) throw Error('请指定 quality --plan 当前计划')
+      out(report(checkedRead(file, workspace, false)).quality)
+      break
+    case 'tree':
+      if (!opt.plan || inArchive || !a || !b || args.length !== 3)
+        throw Error('请指定 tree 父任务编号 子任务文件 --plan 当前计划')
+      out(addTree(workspace, { plan: chosen, parentTask: a, rows: inputJSON(b) }, !!opt.dry))
+      break
+    case 'subtask':
+      if (!opt.plan || !a || b || inArchive) throw Error('请指定 subtask 父任务编号 --plan 当前计划 --title 子任务名称')
+      out(addSubtask(workspace, { ...opt, parentTask: a }, !!opt.dry))
+      break
     case 'split':
       if (!opt.plan || !opt.child || !a || b || inArchive)
         throw Error('请指定 split 任务编号 --plan 当前计划 --child 子计划标识 --title 中文名称')
@@ -209,6 +247,12 @@ try {
     case 'plan': {
       let p = draft(opt.example || a, b, opt.title)
       if (opt.example) p = JSON.parse(fs.readFileSync(path.join(kit, 'examples', opt.example + '.json'), 'utf8'))
+      if (opt.brief) {
+        const brief = inputJSON(opt.brief)
+        if (a === 'software-site' && brief?.phases) throw Error('自定义阶段请使用 new 场景')
+        validate(applyBrief(p, brief))
+      }
+      codes(p, true)
       let id = opt.plan || 'default',
         name = opt.name
       if (opt.file) {
@@ -247,19 +291,34 @@ try {
       out(cmd === 'next' ? r.next : cmd === 'validate' ? { valid: true, warnings: r.warnings } : r)
       break
     }
+    case 'phase-code':
+    case 'number':
     case 'estimate':
     case 'schedule':
     case 'update': {
       const edit = () => {
         const plan = read()
+        if (cmd === 'phase-code') return setPhaseCode(plan, a, b)
+        if (cmd === 'number') {
+          const size = plan.numbering?.length || 0
+          codes(plan, true)
+          if (plan.numbering.length > size)
+            plan.history.push({
+              at: new Date().toISOString(),
+              reason: '固定阶段与任务的层级编号',
+              impact: '追加 ' + (plan.numbering.length - size) + ' 个编号，保留原 ID',
+            })
+          return plan
+        }
+        const taskId = codes(plan).resolve(a)
         const managed = managedPlan(file, workspace)
-        if (cmd === 'update' && managed) guard(workspace, managed, a, b)
+        if (cmd === 'update' && managed) guard(workspace, managed, taskId, b)
         plan.createdAt ??= creationTime(plan, file)
         if (cmd === 'estimate' && b === 'auto') {
           if (!managedPlan(file, workspace)) throw Error('自动校准仅支持工作区内的计划')
-          return autoEstimate(plan, a, workspace, opt)
+          return autoEstimate(plan, taskId, workspace, opt)
         }
-        return cmd === 'update' ? change(plan, a, b, opt) : reviseTime(plan, cmd, a, b, opt)
+        return cmd === 'update' ? change(plan, taskId, b, opt) : reviseTime(plan, cmd, taskId, b, opt)
       }
       if (
         !opt.file &&
@@ -348,7 +407,7 @@ try {
     }
     default:
       out(
-        'node sdkplan/cli.js [--plan 标识] migrate|plans [--history]|history [--plan 标识]|archive [--plan 标识] [--dry-run]|restore --plan 标识 --reason 原因 [--dry-run]|init|plan [new|software-site|existing|feature|global|fix] [L1|L2|L3] [--title 名称] [--name 中文文件名] | split TASK --child ID --title 中文名称 | sync | horizon roadmap|execution|unset | rename --plan 标识 --name 中文文件名 [--dry-run] | validate | status | next | estimate ID MINUTES|auto | schedule --at ISO_TIME | update ID STATUS [--cascade] [--reason TEXT] [--evidence TEXT] | adapter install|update|remove claude|codex|deepseek [--dry-run] | doctor | dashboard [--port N] [--root DIR] [--file FILE]',
+        'node sdkplan/cli.js [--plan 标识] migrate|plans [--history]|history [--plan 标识]|archive [--plan 标识] [--dry-run]|restore --plan 标识 --reason 原因 [--dry-run]|init|plan [new|software-site|existing|feature|global|fix] [L1|L2|L3] [--title 名称] [--name 中文文件名] [--brief JSON] | quality | tree TASK JSON [--dry-run] | subtask TASK --title 子任务名称 [--minutes 分钟] [--acceptance 标准] [--test 方法] | split TASK --child ID --title 中文名称 | sync | horizon roadmap|execution|unset | rename --plan 标识 --name 中文文件名 [--dry-run] | number | phase-code PHASE CODE|reset | validate | status | next | estimate ID MINUTES|auto | schedule --at ISO_TIME | update ID STATUS [--cascade] [--reason TEXT] [--evidence TEXT] | adapter install|update|remove claude|codex|deepseek [--dry-run] | doctor | dashboard [--port N] [--root DIR] [--file FILE]',
       )
       if (cmd && cmd !== 'help') process.exitCode = 1
   }

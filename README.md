@@ -84,6 +84,65 @@ node sdkplan/cli.js rename --plan 搜索优化 --name 搜索性能优化
 
 计划标识使用小写字母、数字、中文、短横线或下划线，首位用字母、数字或中文。查询省略 --plan 时指向默认计划。存在命名计划时，update 必须显式指定 --plan 或 --file。浏览器切换不会改变命令行目标。新建只接受本地同源请求，任务编辑继续通过 CLI 或文件完成。
 
+### 从一条新需求开始
+
+对新工作先描述谁在什么条件下需要什么结果、哪些内容不做、如何验证。AI 依据 [制定规范](CORE.md) 将需求整理成结构化输入。工作台「新建计划」可填写预期结果、范围和来源。模板仅提供起点，旧计划保持原结构。
+
+| 场景 | 初稿 | 开工前的判断 |
+| --- | --- | --- |
+| 单项修复 L1 | 复现与修复共用一项 | 一次验证能否覆盖全部变化 |
+| 功能迭代 L2 | 范围、交付与子任务 | 各子项能否独立交付，组合结果由谁验证 |
+| 新项目 L3 | 阶段、实施子树、分阶段里程碑 | 先验证关键假设，再细化近期路径和交接条件 |
+
+例如从零规划会话导出，在业务根目录运行以下模拟案例。实际使用时将 [需求说明](docs/brief.json) 和 [子树](docs/children.json) 换成本次工作内容。
+
+```sh
+node sdkplan/cli.js plan feature L2 --root . --plan export --title 会话导出 --brief sdkplan/docs/brief.json --dry-run
+node sdkplan/cli.js plan feature L2 --root . --plan export --title 会话导出 --brief sdkplan/docs/brief.json
+node sdkplan/cli.js quality --root . --plan export
+node sdkplan/cli.js tree P02-T01.01 sdkplan/docs/children.json --root . --plan export --dry-run
+node sdkplan/cli.js tree P02-T01.01 sdkplan/docs/children.json --root . --plan export
+node sdkplan/cli.js estimate P02-T01.01 1 --root . --plan export
+node sdkplan/cli.js validate --root . --plan export
+```
+
+需求说明可只填写 goal、scope、nonGoals、source，保留场景模板。通用场景可提供 phases 数组替换默认阶段，每阶段有 title 和 tasks。任务用 children 嵌套，key 在本次输入中唯一，after 为引用前面任务 key 的数组。跨阶段先后关系需显式声明。每个阶段自动生成里程碑。自定义阶段默认共用一条需求和核心模块，多需求项目在草案中继续补齐映射。
+
+tree 读取任务数组，一次性追加到同阶段父任务。新项均为待办，可给出 owner、priority、uncertainty、minutes、acceptance、test。默认继承父任务的负责人、优先级、不确定性、模块、需求、前置和里程碑。任何一项不合法时整批拒绝。再次执行会新增任务，正式写入前核对预演。示例中原 4 分钟分解为两个末级任务的 2 和 1 分钟，加父项自身的 1 分钟。
+
+建计划、切换阶段和范围变更时查看 quality 或计划总览的「规划复核」。根据未完成子项和前置定位当前阶段，优先补齐近期缺项。提示仅供复核，验收仍需提供实测证据。升级已有项目时更新 SDKPlan 后，对已安装入口执行 adapter update codex --dry-run 和 adapter update codex，按实际入口替换 codex。用 doctor 核对并重启工作台及 Agent 会话。
+
+### 阶段与任务编号
+
+每份计划独立编号。一级阶段为 `P01`，阶段内的二级任务为 `P01-T01`。每深入一级追加一段，例如 `P01-T01.02.03` 表示第一阶段、第一项任务、第二个子任务下的第三项。各段从 01 开始，超过 99 自动扩位。
+
+工作台在「计划总览」进入阶段后可以编辑代号。设置 `SEO` 后，任务显示为 `SEO-T01.02.03`，留空恢复默认。代号在计划内唯一，不能使用 P 加纯数字。任务列表搜索、`update`、`estimate`、`subtask`、`split` 均可使用显示编号、默认编号或固定 ID。依赖、历史和跨计划引用始终使用固定 ID，例如 `T0`。
+
+新计划自动记录编号。旧计划可先预览，再在手动重排前执行一次 `number` 固定当前顺序。编号记录 `numbering` 仅追加，排序、筛选和取消不影响已有编号。移动到其他阶段或父任务后，路径随之改变，旧位置保留。长期引用请用计划标识和固定 ID。
+
+```sh
+node sdkplan/cli.js number --root . --plan site --dry-run
+node sdkplan/cli.js number --root . --plan site
+node sdkplan/cli.js phase-code P01 SEO --root . --plan site
+node sdkplan/cli.js phase-code SEO reset --root . --plan site
+```
+
+### 同一计划内的多级任务
+
+阶段为第一级，阶段内的顶层任务为第二级。在任务详情点击「添加子任务」即可继续拆到三级、四级、五级及更深。提交后打开新建任务，适合连续拆分。在任务列表或甘特图点击箭头收起子树，搜索保留匹配项的上级路径。需要单独归档时，可在末级任务选择「展开为子计划」。
+
+命令行也可逐层创建。将下次命令的父编号换成上次返回的 task.id 即可。以下示例仅预演。
+
+```sh
+node sdkplan/cli.js subtask T1 --root . --plan main --title 核对移动端布局 --minutes 5 --acceptance "窄屏可操作且无页面横向溢出" --test "在 390 像素宽度复测菜单" --dry-run
+```
+
+可选字段 `parentTask` 指向同阶段的直属父任务。旧计划无需迁移。所有使用该工作区的 CLI 和工作台都要更新到支持该字段的版本，更新后重启服务并刷新页面。
+
+- 新增任务初始为待办，继承父任务的需求、模块、负责人、优先级、显式前置和里程碑。可在草案阶段继续补充独立验收标准、验证方法和估时。
+- 每个父任务保留自己的集成与验收工作，拆分后应复核未开工任务的预估，只计算自身工作量。已开工任务保留原估算。排期先计算下层任务，再计算父任务的独立工作，兄弟任务默认并行。
+- 子任务验收或取消前，父任务不能交付。已验收子任务返工会沿父任务和显式依赖向上追溯，先用 `--dry-run` 核对影响范围。取消项仍保留在全计划统计中。
+
 ### 长期路线图与执行计划
 
 在工作台「设置关系」中选择规划周期，路线图可分组或筛选。旧计划默认未分类。在任务详情点击「展开为子计划」生成短期 L2 草案，继承任务范围、验收标准、测试和负责人。开工前复核两步草案、风险与估时。长期目标可保持待办，近期再逐步细化。
@@ -126,9 +185,9 @@ node sdkplan/cli.js plan software-site --root . --plan marketing --title 软件�
 node sdkplan/cli.js validate --root . --plan marketing
 ```
 
-[官网模板](templates/software-site.json) 按普通 new / L3 保存，包含 44 个待办和 12 个阶段里程碑。前六阶段包含立项、产品研究、市场与竞品、用户与定位、SEO、GEO。后六阶段覆盖网站策划、内容与视觉、技术架构、开发、测试与上线、首轮运营。里程碑汇总本阶段交付，实际开工按任务依赖判断。
+[官网模板](templates/software-site.json) 按普通 new / L3 保存，包含 44 个顶层任务、8 个子任务和 12 个阶段里程碑。前六阶段包含立项、产品研究、市场与竞品、用户与定位、SEO、GEO。后六阶段覆盖网站策划、内容与视觉、技术架构、开发、测试与上线、首轮运营。里程碑汇总本阶段交付，实际开工按任务依赖判断。
 
-1. 先补全目标、范围及当前需求来源，为近期任务填执行者和具体不确定性，复核分钟估算。任务初始均为待办，执行 `update T1 Ready` 后才会出现在 `next`。所有命令都带上 `--root . --plan marketing`。
+1. 先补全目标、范围及当前需求来源，为近期任务填执行者和具体不确定性，复核分钟估算。任务初始均为待办，先从 `P01-T01.01` 等末级任务开始，置为 Ready 后查看 next。所有命令都带上 `--root . --plan marketing`。
 2. T2 立项后可分别研究产品与市场。把用户场景、成功指标和反例写进页面规格，按实际语言、页面与功能增补任务和依赖。交付可复用同一文档的不同章节，验收证据指向具体版本和位置。
 3. T39 核实发布授权，T40 才实际部署。如果只委托预览，立项时明确边界，调整并记录后续任务范围，禁止用预览冒充上线。等授权或观察数据时按阻塞处理。首轮复盘后另行安排长期运营。
 

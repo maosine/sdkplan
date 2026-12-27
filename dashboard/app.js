@@ -1,5 +1,5 @@
 import { timing } from './time.js'
-import { span, stamp, timePanel, delayText, taskTime, plot } from './clock.js'
+import { span, stamp, timePanel, delayText, taskTime, plot, outline, branchToggle } from './clock.js'
 // A running older server serves updated files but lacks the new module route.
 const { projectView, tabs, relationPanel } = await import('./project.js').catch(() => ({
   tabs: ['项目总览'],
@@ -27,25 +27,19 @@ const tag = (t) => '<span class="tag ' + t.status + '">' + labels[t.status] + '<
 const line = (a, b) => '<div class="line"><b>' + a + '</b><span>' + b + '</span></div>'
 const track = (x) => '<div class="track"><div style="width:' + x + '%"></div></div>'
 const timer = (t) => '<span data-clock="' + t.id + '">' + taskTime(r.timing.byId[t.id]) + '</span>'
+const taskCode = (id) => r?.codes?.tasks?.[id]?.code || id
+const phaseCode = (id) => r?.codes?.phases?.[id]?.code || id
 const taskHead = '<div class="row"><span>编号</span>任务<span>状态</span>负责人<span>执行 / 预估</span></div>'
 const taskRows = (ts) =>
-  ts
-    .map(
-      (t) =>
-        '<button class="row" data-id="' +
-        t.id +
-        '">' +
-        t.id +
-        '<b>' +
-        esc(t.title) +
-        '</b>' +
-        tag(t) +
-        '<span>' +
-        esc(t.owner) +
-        '</span>' +
-        timer(t) +
-        '</button>',
-    )
+  outline(ts, taskFolds())
+    .map((node) => {
+      const { t, depth, count } = node
+      const nested = depth || count
+      return `<div class="row task-line"><button data-id="${t.id}" title="${t.id}">${esc(taskCode(t.id))}</button>
+    <div class="task-name" style="--depth:${Math.min(depth, 8)}">${branchToggle(node, taskCode(t.id))}
+    <button data-id="${t.id}"><b>${esc(t.title)}</b>${nested ? `<span class="depth-tag">${depth + 2}级${count ? ' · ' + count + ' 个子任务' : ''}</span>` : ''}</button></div>
+    ${tag(t)}<span>${esc(t.owner)}</span>${timer(t)}</div>`
+    })
     .join('')
 const table = (ts) => '<div class="panel scroll">' + taskHead + taskRows(ts) + '</div>'
 function taskStats(ts) {
@@ -68,12 +62,16 @@ function taskStats(ts) {
   const statuses = ['In Progress', 'Blocked', 'Completed', 'Ready', 'Backlog', 'Deferred', 'Cancelled']
     .filter((status) => count(status))
     .map((status) => labels[status] + ' ' + count(status))
+  const waiting = new Set(
+    ts.filter((t) => t.parentTask && !['Verified', 'Cancelled'].includes(t.status)).map((t) => t.parentTask),
+  )
+  const candidates = ts.filter((t) => !waiting.has(t.id))
   const next =
-    ts.find((t) => t.status === 'In Progress') ||
-    ts.find((t) => t.status === 'Ready') ||
-    ts.find((t) => t.status === 'Blocked') ||
-    ts.find((t) => t.status === 'Completed') ||
-    ts.find((t) => t.status === 'Backlog')
+    candidates.find((t) => t.status === 'In Progress') ||
+    candidates.find((t) => t.status === 'Ready') ||
+    candidates.find((t) => t.status === 'Blocked') ||
+    candidates.find((t) => t.status === 'Completed') ||
+    candidates.find((t) => t.status === 'Backlog')
   return { ts, total, verified, delivered, percent, state, tone, statuses, next }
 }
 function phaseStats(phase) {
@@ -82,12 +80,14 @@ function phaseStats(phase) {
 function phaseCard(phase, index) {
   const x = phaseStats(phase)
   const prefix = { 'In Progress': '进行中', Ready: '待开始', Blocked: '阻塞', Completed: '待验收', Backlog: '待办' }
-  const next = x.next ? (prefix[x.next.status] || '当前') + '：' + x.next.id + ' ' + x.next.title : '暂无待推进任务'
+  const next = x.next
+    ? (prefix[x.next.status] || '当前') + '：' + taskCode(x.next.id) + ' ' + x.next.title
+    : '暂无待推进任务'
   return (
     '<button class="phase-card" data-phase="' +
     esc(phase.id) +
     '"><span class="phase-top"><span class="phase-no">' +
-    String(index + 1).padStart(2, '0') +
+    phaseCode(phase.id) +
     '</span><b>' +
     esc(phase.title) +
     '</b><span class="tag ' +
@@ -111,13 +111,13 @@ function phaseCard(phase, index) {
   )
 }
 function phaseDetail(phase) {
-  const position = p.phases.findIndex((x) => x.id === phase.id)
   const x = phaseStats(phase)
   return (
     '<button id="backPhases" class="back-link">← 返回一级计划</button>' +
+    (data.numbering && !historyMode ? '<button id="edit-phase-code">编辑阶段代号</button>' : '') +
     '<section class="panel phase-detail" aria-label="一级计划详情">' +
     '<div class="phase-top"><span class="phase-no">' +
-    String(position + 1).padStart(2, '0') +
+    phaseCode(phase.id) +
     '</span><h2>' +
     esc(phase.title) +
     '</h2><span class="tag ' +
@@ -172,7 +172,7 @@ function taskList(ts) {
           '<details class="panel task-group" open data-fold="phase:' +
           esc(id) +
           '"><summary><span class="phase-no">' +
-          String(index).padStart(2, '0') +
+          phaseCode(id) +
           '</span><b>' +
           esc(title) +
           '</b><span class="tag ' +
@@ -199,6 +199,17 @@ function taskList(ts) {
     '</div>'
   )
 }
+function planningReview() {
+  const q = r.quality
+  if (!q || historyMode) return ''
+  const current = q.phases.filter((x) => x.state === '当前复核')
+  return `<details class="panel planning-review" data-fold="planning-review">
+    <summary>规划复核 · ${q.leaves} 个末级任务 · ${q.issues.length} 条提示</summary>
+    <p>${current.length ? '当前复核 ' + current.map((x) => esc(x.code + ' ' + x.title)).join('、') : '核对前置条件、阻塞和阶段验收'}</p>
+    <p>确认子任务覆盖交付范围，父任务只估自身工作。阶段切换前复核下一阶段的依赖与验收标准。</p>
+    ${q.issues.map((issue) => `<div>${issue.id ? `<button data-id="${esc(issue.id)}">${esc(issue.code)}</button> ` : ''}${esc(issue.message)}</div>`).join('')}
+    </details>`
+}
 function overview() {
   const activePhase = p.phases.find((x) => x.id === selectedPhase)
   if (activePhase) return phaseDetail(activePhase)
@@ -212,6 +223,7 @@ function overview() {
     '<p class="verdict">' +
     (r.passed ? '计划已通过验收' : r.verified === r.total ? '任务已验收，计划仍有未满足的条件' : '计划尚未全部验收') +
     '</p>' +
+    planningReview() +
     (p.phases.length
       ? '<section class="phase-section" aria-label="一级计划"><div class="section-head"><div><h2>一级计划</h2><p>共 ' +
         p.phases.length +
@@ -244,21 +256,46 @@ function ganttFolds() {
   }
   return { key, folded: foldCache.get(key) }
 }
+function taskFolds() {
+  const { folded } = ganttFolds()
+  return page && ($('input').value || $('#status').value) ? searchFolds : folded
+}
+const searchFolds = new Set()
 function foldChart(button) {
   const { key, folded } = ganttFolds()
   const phase = button.dataset.foldPhase
-  const ids = phase ? [phase] : ganttGroups(filteredTasks()).map((g) => g.id)
-  const collapse = phase ? !folded.has(phase) : button.dataset.foldAll === 'collapse'
-  for (const id of ids) collapse ? folded.add(id) : folded.delete(id)
+  const task = button.dataset.foldTask
+  const ts = filteredTasks()
+  const tree = taskFolds()
+  if (task) {
+    const id = 'task:' + task
+    if (tree.has(id)) tree.delete(id)
+    else tree.add(id)
+  } else {
+    const ids = phase ? [phase] : ganttGroups(ts).map((g) => g.id)
+    const collapse = phase ? !folded.has(phase) : button.dataset.foldAll === 'collapse'
+    for (const id of ids) collapse ? folded.add(id) : folded.delete(id)
+    if (button.dataset.foldAll)
+      for (const t of ts)
+        if (t.parentTask) {
+          const id = 'task:' + t.parentTask
+          if (collapse) tree.add(id)
+          else tree.delete(id)
+        }
+  }
   try {
     localStorage.setItem(key, JSON.stringify([...folded]))
   } catch {}
-  const left = $('.gantt .scroll').scrollLeft
+  const scrolls = [...document.querySelectorAll('#view .scroll')].map((el) => el.scrollLeft)
+  const closed = [...document.querySelectorAll('#view details:not([open])')].map((el) => el.dataset.fold)
   render()
-  $('.gantt .scroll').scrollLeft = left
-  const focus = phase
-    ? [...document.querySelectorAll('[data-fold-phase]')].find((el) => el.dataset.foldPhase === phase)
-    : $('[data-fold-all]:not(:disabled)')
+  for (const el of document.querySelectorAll('#view details')) if (closed.includes(el.dataset.fold)) el.open = false
+  document.querySelectorAll('#view .scroll').forEach((el, i) => (el.scrollLeft = scrolls[i] || 0))
+  const focus = task
+    ? $(`[data-fold-task="${task}"]`)
+    : phase
+      ? [...document.querySelectorAll('[data-fold-phase]')].find((el) => el.dataset.foldPhase === phase)
+      : $('[data-fold-all]:not(:disabled)')
   focus?.focus({ preventScroll: true })
 }
 function ganttGroups(ts) {
@@ -269,7 +306,7 @@ function ganttGroups(ts) {
       const x = phaseStats(phase)
       return {
         id: phase.id,
-        index: String(index + 1).padStart(2, '0'),
+        index: phaseCode(phase.id),
         title: phase.title,
         state: x.state,
         tone: x.tone,
@@ -282,7 +319,16 @@ function ganttGroups(ts) {
   return groups.map((g) => ({ ...g, collapsed: folded.has(g.id) }))
 }
 function ganttPlot(ts) {
-  return plot(ts, r.timing, zoom, esc, labels, $('#view').clientWidth, ganttGroups(ts))
+  return plot(
+    ts.map((t) => ({ ...t, displayCode: taskCode(t.id) })),
+    r.timing,
+    zoom,
+    esc,
+    labels,
+    $('#view').clientWidth,
+    ganttGroups(ts),
+    taskFolds(),
+  )
 }
 function gantt(ts) {
   const progress = (name, n, percent) =>
@@ -295,11 +341,19 @@ function gantt(ts) {
   return header + (ganttPlot(ts) || '<p>暂无排期或实际执行记录</p>' + taskList(ts))
 }
 function filteredTasks() {
-  return p.tasks.filter(
+  const matches = p.tasks.filter(
     (t) =>
       (!$('#status').value || t.status === $('#status').value) &&
-      [t.id, t.title, t.owner].join(' ').toLowerCase().includes($('input').value.toLowerCase()),
+      [t.id, taskCode(t.id), r?.codes?.tasks?.[t.id]?.standard, t.title, t.owner]
+        .join(' ')
+        .toLowerCase()
+        .includes($('input').value.toLowerCase()),
   )
+  if (matches.length === p.tasks.length) return matches
+  const index = new Map(p.tasks.map((t) => [t.id, t]))
+  const ids = new Set(matches.map((t) => t.id))
+  for (const id of ids) if (index.get(id)?.parentTask) ids.add(index.get(id).parentTask)
+  return p.tasks.filter((t) => ids.has(t.id))
 }
 function syncCrumb() {
   const space = data.all ? '工作空间' : '计划预览'
@@ -307,7 +361,7 @@ function syncCrumb() {
   $('#crumb').textContent = p
     ? historyMode && archivedItem
       ? '工作空间 / 历史计划 / ' + p.title
-      : space + ' / ' + p.title + ' / ' + views[page] + (phase ? ' / ' + phase.title : '')
+      : space + ' / ' + p.title + ' / ' + views[page] + (phase ? ' / ' + phaseCode(phase.id) + ' ' + phase.title : '')
     : historyMode
       ? space + ' / 历史计划'
       : space + ' / 项目工作台'
@@ -334,19 +388,40 @@ function detail(id) {
   const resetScroll = selected !== id || !$('#detail').open
   selected = id
   const x = r.timing.byId[t.id]
-  $('#detailTitle').textContent = t.id + ' · ' + t.title
+  $('#detailTitle').textContent = taskCode(t.id) + ' · ' + t.title
   const child = data.relations?.rows?.find((row) => row.parent === active && row.task === id)
+  const subs = p.tasks.filter((row) => row.parentTask === id)
+  const path = []
+  const index = new Map(p.tasks.map((row) => [row.id, row]))
+  for (let parent = index.get(t.parentTask); parent; parent = index.get(parent.parentTask)) path.unshift(parent)
+  const canAdd =
+    data.taskTree &&
+    !historyMode &&
+    !child &&
+    !data.relations?.error &&
+    ['Backlog', 'Ready', 'In Progress'].includes(t.status)
+  const jump = (row) => `<button data-id="${row.id}">${esc(taskCode(row.id))} · ${esc(row.title)}</button>`
   const archived = child ? data.history.findIndex((x) => x.id === child.id) : -1
   const splitAction = child
     ? `<button ${archived >= 0 ? 'data-history="' + archived + '"' : 'data-open="' + esc(child.id) + '"'}>查看子计划 · ${esc(child.id)} →</button>`
-    : data.hierarchy && !historyMode && !data.relations?.error && ['Backlog', 'Ready', 'In Progress'].includes(t.status)
+    : !subs.length &&
+        data.hierarchy &&
+        !historyMode &&
+        !data.relations?.error &&
+        ['Backlog', 'Ready', 'In Progress'].includes(t.status)
       ? '<button id="split-task">展开为子计划</button>'
       : ''
   $('article').innerHTML =
-    '<div class="line">' +
+    (path.length ? `<div class="task-path">${path.map(jump).join(' / ')}</div>` : '') +
+    '<div class="line task-actions">' +
     tag(t) +
+    `<span>${path.length + 2}级任务</span>` +
+    (canAdd ? '<button class="primary" id="add-subtask">＋ 添加子任务</button>' : '') +
     splitAction +
     '</div>' +
+    (subs.length
+      ? `<div class="task-path"><b>直属子任务 · ${subs.filter((t) => t.status === 'Verified').length} / ${subs.length} 已验收</b>${subs.map(jump).join('')}</div>`
+      : '') +
     '<p>执行 / 预估　' +
     timer(t) +
     '</p><p>暂停累计　<span data-pause="' +
@@ -356,6 +431,8 @@ function detail(id) {
     '</span></p>' +
     [
       ...(x.timingNote ? [['计时待核对', x.timingNote + '。保留记录，不纳入历史估时。']] : []),
+      ['固定 ID', t.id],
+      ['默认编号', r?.codes?.tasks?.[t.id]?.standard || t.id],
       ['负责人', t.owner],
       ['优先级', priorities[t.priority]],
       [
@@ -390,17 +467,58 @@ function detail(id) {
       .map(([a, b]) => '<b>' + a + '</b><p>' + esc(Array.isArray(b) ? b.join('\n') || '—' : b) + '</p>')
       .join('') +
     '前置任务 ' +
-    t.depends.map((d) => '<button data-id="' + d + '">' + d + '</button>').join('')
+    t.depends.map((d) => '<button data-id="' + d + '">' + esc(taskCode(d)) + '</button>').join('')
   $('#detail').showModal()
   if (resetScroll) {
     $('#detailTitle').scrollTop = 0
     $('article').scrollTop = 0
   }
 }
+const codeForm = $('#phase-code-form')
+codeForm.onsubmit = async (event) => {
+  event.preventDefault()
+  const save = codeForm.querySelector('.primary')
+  save.disabled = true
+  try {
+    const value = codeForm.elements.alias.value.toUpperCase() || 'reset'
+    const res = await fetch('/phase-code', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...codeForm.dataset, value }),
+    })
+    if (!res.ok) throw Error((await res.json()).error)
+    $('#phase-code').close()
+  } catch (error) {
+    codeForm.querySelector('.red').textContent = error.message
+  } finally {
+    save.disabled = false
+  }
+}
 document.onclick = (e) => {
   const b = e.target.closest('button')
+  if (!b && e.target.closest('.task-line'))
+    return detail(e.target.closest('.task-line').querySelector('[data-id]').dataset.id)
   if (!b) return
-  if (b.dataset.foldPhase || b.dataset.foldAll) return foldChart(b)
+  if (b.id === 'cancel-code') return $('#phase-code').close()
+  if (b.id === 'edit-phase-code') {
+    const phase = p.phases.find((x) => x.id === selectedPhase)
+    Object.assign(codeForm.dataset, { plan: active, phase: phase.id, expected: phaseCode(phase.id) })
+    codeForm.elements.alias.value = phase.code || ''
+    codeForm.querySelector('.red').textContent = ''
+    $('#code-title').textContent = '编辑阶段代号 · ' + phase.title
+    return $('#phase-code').showModal()
+  }
+  if (b.dataset.foldPhase || b.dataset.foldAll || b.dataset.foldTask) return foldChart(b)
+  if (b.id === 'cancel-subtask') return $('#subtask').close()
+  if (b.id === 'add-subtask') {
+    const form = $('#subtask-form')
+    form.reset()
+    form.dataset.plan = active
+    form.dataset.parent = selected
+    $('#subtask-source').textContent = $('#detailTitle').textContent
+    $('#subtask-form .red').textContent = ''
+    return $('#subtask').showModal()
+  }
   if (b.id === 'cancel-split') return $('#split').close()
   if (b.id === 'split-task') {
     const task = p.tasks.find((t) => t.id === selected)
@@ -409,7 +527,7 @@ document.onclick = (e) => {
     form.dataset.task = selected
     form.elements.namedItem('title').value = task.title.slice(0, 112) + '专项'
     form.elements.namedItem('id').value = (active + '-' + selected.toLowerCase()).slice(-64).replace(/^[-_]+/, '')
-    $('#split-source').textContent = p.title + ' / ' + selected
+    $('#split-source').textContent = p.title + ' / ' + taskCode(selected)
     $('#split-form .red').textContent = ''
     return $('#split').showModal()
   }
@@ -470,7 +588,10 @@ document.onclick = (e) => {
   if (b.id === 'reset') $('input').value = $('#status').value = ''
   render()
 }
-$('input').oninput = $('#status').onchange = render
+$('input').oninput = $('#status').onchange = () => {
+  searchFolds.clear()
+  render()
+}
 const labels = {
   Backlog: '待办',
   Ready: '待开始',
@@ -639,6 +760,38 @@ function portfolio() {
   markSidebar()
 }
 const relationForm = $('#relation-form')
+$('#subtask-form').onsubmit = async (e) => {
+  e.preventDefault()
+  const form = e.currentTarget
+  const submit = $('#subtask-form .primary')
+  const input = Object.fromEntries(new FormData(form))
+  if (!input.minutes) delete input.minutes
+  submit.disabled = true
+  try {
+    const res = await fetch('/subtask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...input, plan: form.dataset.plan, parentTask: form.dataset.parent }),
+    })
+    const result = await res.json()
+    if (!res.ok) throw Error(result.error)
+    $('#subtask').close()
+    const { key, folded } = ganttFolds()
+    folded.delete('task:' + form.dataset.parent)
+    searchFolds.delete('task:' + form.dataset.parent)
+    try {
+      localStorage.setItem(key, JSON.stringify([...folded]))
+    } catch {}
+    if (p.tasks.some((t) => t.id === result.task.id)) {
+      render()
+      detail(result.task.id)
+    } else selected = result.task.id
+  } catch (err) {
+    $('#subtask-form .red').textContent = err.message
+  } finally {
+    submit.disabled = false
+  }
+}
 $('#split-form').onsubmit = async (e) => {
   e.preventDefault()
   const form = e.currentTarget
@@ -733,6 +886,7 @@ relationForm.onsubmit = async (e) => {
 function choose(id, reset = true) {
   active = id
   if (reset) {
+    searchFolds.clear()
     page = 0
     selectedPhase = ''
     $('#detail').close()
@@ -881,6 +1035,7 @@ function offline(message) {
   $('#detail').close()
   $('#relations').close()
   $('#split').close()
+  $('#subtask').close()
   $('#return-project').hidden = true
   $('#plan-relations').textContent = ''
   $('#project-bar').hidden = $('#switcher').hidden = true
