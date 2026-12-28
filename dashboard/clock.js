@@ -241,3 +241,29 @@ export function plot(ts, c, zoom, esc, labels, width, groups = [], folded = new 
  <div class="plot"><b class="label">状态 · 执行 / 预估</b><div class="axis">${axis}</div></div>
  ${body}</div></div></div>`
 }
+
+export function scheduleFields(t, x) {
+  return [
+    [
+      '预估来源',
+      { template: '模板参考，待结合任务复核', history: '历史样本校准', agent: '任务单独估算' }[t.estimateSource] ||
+        (x.estimateSeconds == null ? '待评估' : '计划文件'),
+    ],
+    [
+      '计划区间',
+      x.plannedEnd
+        ? stamp(x.plannedStart) + ' 至 ' + stamp(x.plannedEnd)
+        : t.start
+          ? t.start + ' 至 ' + t.end
+          : '未设置',
+    ],
+    [
+      '实际区间',
+      x.startedAt
+        ? stamp(x.startedAt) + ' 至 ' + (x.finishedAt ? stamp(x.finishedAt) : '尚未完成')
+        : t.actualStart
+          ? t.actualStart + ' 至 ' + (t.actualEnd || '尚未完成')
+          : '未开始',
+    ],
+  ]
+}

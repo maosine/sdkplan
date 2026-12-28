@@ -286,6 +286,9 @@ try {
     if (['Deferred', 'Cancelled'].includes(status)) t.reason = '范围调整'
     return t
   })
+  sample.tasks[5].artifacts = [{ path: 'docs/接口约定.md', description: '<b>字段表</b>' }]
+  sample.tasks[4].artifacts = [{ path: 'build/结果.json', consumers: ['T0'] }]
+  sample.tasks[4].depends = ['T5']
   fs.writeFileSync(path.join(dir, 'plans', '状态演示.json'), JSON.stringify(sample))
   await page.click('#home')
   await page.locator('.plan').filter({ hasText: sample.title }).click()
@@ -306,6 +309,9 @@ try {
   assert.deepEqual(await page.locator('.legend [data-state]').allTextContents(), ['待验收'])
   assert.match(await page.locator('.bar.planned').getAttribute('aria-label'), /待验收/)
   await page.click('.bar.planned')
+  const detailText = await page.innerText('#detail article')
+  assert.match(detailText, /本任务产物[\s\S]*build\/结果.json · 指定给 T0/)
+  assert.match(detailText, /上游文件[\s\S]*P01-T06 · docs\/接口约定.md · <b>字段表<\/b>/)
   for (const [width, height] of [
     [1600, 1000],
     [1024, 720],

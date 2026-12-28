@@ -6,8 +6,32 @@ const descriptions = [
   '按长期路线图与短期执行分层。通过「设置关系」调整周期，未排期的阶段不推算日期。',
   '汇总正在执行、阻塞、待验收和可开始的任务。',
   '箭头从前置指向后续。前置计划未通过时，命令行会拦截开工。',
-  '按计划汇总已交付任务的验收标准与证据。',
+  '按计划汇总已交付任务的文件、验收标准与证据。',
 ]
+function fileLabel(file) {
+  const recipients = !file.from && file.consumers?.length ? '指定给 ' + file.consumers.join('、') : ''
+  return [file.path, file.description, recipients].filter(Boolean).join(' · ')
+}
+
+export function artifactFields(tasks, task, code, artifactIndex) {
+  if (!tasks.some((t) => t.artifacts?.length)) return []
+  const fields = []
+  if (task.artifacts?.length) fields.push(['本任务产物', task.artifacts.map(fileLabel)])
+  if (!artifactIndex) return [...fields, ['上游文件', '重启工作台后刷新以查看来源。']]
+  const inputs = artifactIndex(tasks)(task.id)
+  if (inputs.length) {
+    const rows = inputs.map((f) => code(f.from) + ' · ' + fileLabel(f))
+    fields.push(['上游文件（来源任务已验收）', rows])
+  }
+  return fields
+}
+
+function deliveryDetails(t, esc) {
+  const files = t.artifacts?.length ? '<p><b>产物文件</b>\n' + esc(t.artifacts.map(fileLabel).join('\n')) + '</p>' : ''
+  const proof = esc(t.evidence.join('\n') || '待提交验收证据')
+  return files + `<p>${esc(t.acceptance)}</p><div class="proof">${proof}</div>`
+}
+
 const queue = ['In Progress', 'Blocked', 'Completed', 'Ready']
 // Only parent edges contribute to totals. A shared prerequisite is never a child by implication.
 export function projectIndex(data) {
@@ -292,7 +316,7 @@ export function projectView(data, tab, filter, { esc, tag, track, stamp, planLis
                   (t) =>
                     `<div class="entry">${task(x, t)}${
                       tab === 5
-                        ? `<p>${esc(t.acceptance)}</p><div class="proof">${esc(t.evidence.join('\n') || '待提交验收证据')}</div>`
+                        ? deliveryDetails(t, esc)
                         : `<p>${esc(t.blocker || t.priority + ' · ' + t.acceptance)}</p>`
                     }</div>`,
                 )

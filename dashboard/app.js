@@ -1,7 +1,8 @@
 import { timing } from './time.js'
-import { span, stamp, timePanel, delayText, taskTime, plot, outline, branchToggle } from './clock.js'
+import { span, stamp, scheduleFields, timePanel, delayText, taskTime, plot, outline, branchToggle } from './clock.js'
 // A running older server serves updated files but lacks the new module route.
-const { projectView, tabs, relationPanel } = await import('./project.js').catch(() => ({
+const { artifactIndex } = await import('./artifacts.js').catch(() => ({}))
+const { projectView, tabs, relationPanel, artifactFields } = await import('./project.js').catch(() => ({
   tabs: ['项目总览'],
   projectView: (data) => ({
     description: '项目视图未加载，请重启工作台服务后刷新。现有计划仍可查看。',
@@ -435,28 +436,8 @@ function detail(id) {
       ['默认编号', r?.codes?.tasks?.[t.id]?.standard || t.id],
       ['负责人', t.owner],
       ['优先级', priorities[t.priority]],
-      [
-        '预估来源',
-        { template: '模板参考，待结合任务复核', history: '历史样本校准', agent: '任务单独估算' }[t.estimateSource] ||
-          (x.estimateSeconds == null ? '待评估' : '计划文件'),
-      ],
-      [
-        '计划区间',
-        x.plannedEnd
-          ? stamp(x.plannedStart) + ' 至 ' + stamp(x.plannedEnd)
-          : t.start
-            ? t.start + ' 至 ' + t.end
-            : '未设置',
-      ],
-      [
-        '实际区间',
-        x.startedAt
-          ? stamp(x.startedAt) + ' 至 ' + (x.finishedAt ? stamp(x.finishedAt) : '尚未完成')
-          : t.actualStart
-            ? t.actualStart + ' 至 ' + (t.actualEnd || '尚未完成')
-            : '未开始',
-      ],
-
+      ...scheduleFields(t, x),
+      ...(artifactFields?.(p.tasks, t, taskCode, artifactIndex) ?? []),
       ['不确定性', t.uncertainty],
       ['需求', p.requirements.filter((a) => t.requirements.includes(a.id)).map((a) => a.title + ' · ' + a.source)],
       ['验收标准', t.acceptance],

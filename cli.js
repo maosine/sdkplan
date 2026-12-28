@@ -1,3 +1,4 @@
+import { artifactReport, editArtifact } from './lib/artifact-files.js'
 import { applyBrief } from './lib/planning.js'
 import fs from 'node:fs'
 import { codes, setPhaseCode } from './lib/codes.js'
@@ -39,6 +40,7 @@ try {
     if (!a.startsWith('--')) args.push(a)
     else if (a === '--history') opt.history = true
     else if (a === '--dry-run') opt.dry = true
+    else if (a === '--remove') opt.remove = true
     else if (a === '--cascade') opt.cascade = true
     else if (
       [
@@ -56,6 +58,8 @@ try {
         '--child',
         '--minutes',
         '--acceptance',
+        '--description',
+        '--for',
         '--test',
       ].includes(a) &&
       argv.length &&
@@ -77,7 +81,12 @@ try {
     throw Error('--name 仅用于按标识创建计划或改名')
   if (opt.history && cmd !== 'plans') throw Error('--history 仅用于 plans')
   if (['restore', 'archive', 'history'].includes(cmd) && opt.file) throw Error('归档操作仅支持工作区计划标识')
-  const edits = ['update', 'estimate', 'schedule', 'number', 'phase-code'].includes(cmd)
+  const fileOptions = opt.description || opt.for
+  if ((fileOptions || opt.remove) && cmd !== 'artifact') throw Error('--description、--for 和 --remove 仅用于 artifact')
+  if (cmd === 'artifact' && (args.length !== 3 || (opt.remove && fileOptions)))
+    throw Error('请使用 artifact 任务编号 相对路径 [--description 用途] [--for 使用任务] 或 --remove --reason 原因')
+  if (cmd === 'artifacts' && args.length > 2) throw Error('请使用 artifacts [任务编号]')
+  const edits = ['artifact', 'update', 'estimate', 'schedule', 'number', 'phase-code'].includes(cmd)
   if (cmd === 'number' && args.length !== 1) throw Error('number 不接受额外参数')
   if (cmd === 'phase-code' && args.length !== 3) throw Error('请指定 phase-code 阶段 代号')
   if (opt.at && cmd !== 'schedule') throw Error('--at 仅用于 schedule')
@@ -108,6 +117,7 @@ try {
       'split',
       'tree',
       'subtask',
+      'artifact',
       'number',
       'phase-code',
       'sync',
@@ -272,6 +282,12 @@ try {
       out(opt.dry ? { preview: true, file: target, plan: p } : target)
       break
     }
+    case 'artifacts': {
+      const p = validate(read())
+      const files = artifactReport(p.tasks, root)
+      out(a ? files.taskFiles(codes(p).resolve(a)) : files.list())
+      break
+    }
     case 'validate':
     case 'status':
     case 'next': {
@@ -288,6 +304,14 @@ try {
         const id = managedPlan(file, workspace)
         if (id) archivePlan(workspace, id)
       }
+      if (cmd !== 'validate' && p.tasks.some((t) => t.artifacts?.length)) {
+        const files = artifactReport(p.tasks, root)
+        for (const task of r.next) {
+          const { inputs, outputs } = files.taskFiles(task.id)
+          if (inputs.length) task.inputs = inputs
+          if (outputs.length) task.outputs = outputs
+        }
+      }
       out(cmd === 'next' ? r.next : cmd === 'validate' ? { valid: true, warnings: r.warnings } : r)
       break
     }
@@ -295,6 +319,7 @@ try {
     case 'number':
     case 'estimate':
     case 'schedule':
+    case 'artifact':
     case 'update': {
       const edit = () => {
         const plan = read()
@@ -311,6 +336,7 @@ try {
           return plan
         }
         const taskId = codes(plan).resolve(a)
+        if (cmd === 'artifact') return editArtifact(validate(plan), taskId, b, { ...opt, root })
         const managed = managedPlan(file, workspace)
         if (cmd === 'update' && managed) guard(workspace, managed, taskId, b)
         plan.createdAt ??= creationTime(plan, file)
@@ -407,7 +433,7 @@ try {
     }
     default:
       out(
-        'node sdkplan/cli.js [--plan 标识] migrate|plans [--history]|history [--plan 标识]|archive [--plan 标识] [--dry-run]|restore --plan 标识 --reason 原因 [--dry-run]|init|plan [new|software-site|existing|feature|global|fix] [L1|L2|L3] [--title 名称] [--name 中文文件名] [--brief JSON] | quality | tree TASK JSON [--dry-run] | subtask TASK --title 子任务名称 [--minutes 分钟] [--acceptance 标准] [--test 方法] | split TASK --child ID --title 中文名称 | sync | horizon roadmap|execution|unset | rename --plan 标识 --name 中文文件名 [--dry-run] | number | phase-code PHASE CODE|reset | validate | status | next | estimate ID MINUTES|auto | schedule --at ISO_TIME | update ID STATUS [--cascade] [--reason TEXT] [--evidence TEXT] | adapter install|update|remove claude|codex|deepseek [--dry-run] | doctor | dashboard [--port N] [--root DIR] [--file FILE]',
+        'node sdkplan/cli.js [--plan 标识] migrate|plans [--history]|history [--plan 标识]|archive [--plan 标识] [--dry-run]|restore --plan 标识 --reason 原因 [--dry-run]|init|plan [new|software-site|existing|feature|global|fix] [L1|L2|L3] [--title 名称] [--name 中文文件名] [--brief JSON] | quality | tree TASK JSON [--dry-run] | subtask TASK --title 子任务名称 [--minutes 分钟] [--acceptance 标准] [--test 方法] | split TASK --child ID --title 中文名称 | sync | horizon roadmap|execution|unset | rename --plan 标识 --name 中文文件名 [--dry-run] | number | phase-code PHASE CODE|reset | validate | status | next | estimate ID MINUTES|auto | schedule --at ISO_TIME | artifact ID PATH [--description 用途] [--for ID,ID] [--remove --reason 原因] | artifacts [ID] | update ID STATUS [--cascade] [--reason TEXT] [--evidence TEXT] | adapter install|update|remove claude|codex|deepseek [--dry-run] | doctor | dashboard [--port N] [--root DIR] [--file FILE]',
       )
       if (cmd && cmd !== 'help') process.exitCode = 1
   }
