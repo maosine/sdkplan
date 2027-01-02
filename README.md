@@ -112,6 +112,25 @@ tree 读取任务数组，一次性追加到同阶段父任务。新项均为待
 
 建计划、切换阶段和范围变更时查看 quality 或计划总览的「规划复核」。根据未完成子项和前置定位当前阶段，优先补齐近期缺项。提示仅供复核，验收仍需提供实测证据。升级已有项目时更新 SDKPlan 后，对已安装入口执行 adapter update codex --dry-run 和 adapter update codex，按实际入口替换 codex。用 doctor 核对并重启工作台及 Agent 会话。
 
+### 控制上下文与重复文档
+
+普通任务直接用 `--reason` 记录变更，在验收时用 `--evidence` 写明版本、检查方法、实际结果和可复查位置。默认不为每个任务再写一份 Markdown 报告。需要长期复用的规则、接口和决策按主题维护，优先更新已有章节。保留原始证据，不把全文反复贴入计划。SDKPlan 不会自动删除、合并或改写已有文档。
+
+Agent 默认采用下列查询。原有脚本不传新参数仍得到完整 JSON，计划文件无需迁移。升级后按下方更新流程同步已安装的 Agent 入口。
+
+```sh
+node sdkplan/cli.js next --compact --root . --plan export
+node sdkplan/cli.js status --compact --root . --plan export
+node sdkplan/cli.js artifacts T1 --direct --root . --plan export
+node sdkplan/cli.js artifacts T1 --issues --root . --plan export
+node sdkplan/cli.js artifacts T1 --from T0 --limit 10 --offset 0 --root . --plan export
+```
+
+- `next --compact` 保留任务编号、标题、状态和顺序。有文件时用 `artifactSummary.inputs` 和 `artifactSummary.outputs` 显示总数和各状态计数，覆盖所有已验收的上游。摘要不含文件清单。异常数大于零时先查 `--issues`，再判断是否影响当前任务。
+- `status --compact` 保留进度、阻塞、警告、时间汇总和精简的 `next`。省略编号映射和逐任务计时，用 `backlogCount` 与 `qualityIssues` 显示可细化任务数和规划提示数。查明细用原来的 `status` 或 `quality`。
+- `artifacts [任务编号] --compact` 或任一筛选、分页参数会返回一页 `files`。指定任务时先列输入再列自身产物，未指定时按计划顺序列各任务产物。每条含 `role`、来源 `from`、路径、状态和已登记的用途。先筛选再分页，`total` 为匹配总数。默认 `--limit 10`，范围 1–100。将 `nextOffset` 作为下一次的 `--offset`，为 null 时结束。计划或文件变化后从第 0 条重新查询。
+- `--direct` 需要接收任务，只展开已验收的直接前置、子任务和明确指定给它的文件，保留自身产物。`--from` 按来源任务编号筛选，支持层级编号，不会增加可见范围。`--issues` 只列非 present 项。参数可以组合，检查全部异常时不要同时限制来源或层级。
+
 ### 让后续任务找到交付文件
 
 例如 T0 写好接口说明，T1 依赖 T0。先将文件保存到项目中，在 T0 进行中登记。验收通过后，T1 自动获得该文件的来源和用途。命令支持固定 ID 和层级编号。

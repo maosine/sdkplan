@@ -1,4 +1,5 @@
 import { artifactReport, editArtifact } from './lib/artifact-files.js'
+import { artifactPage, attachFiles, compactStatus, queryOptions } from './lib/query.js'
 import { applyBrief } from './lib/planning.js'
 import fs from 'node:fs'
 import { codes, setPhaseCode } from './lib/codes.js'
@@ -38,6 +39,7 @@ try {
   while (argv.length) {
     const a = argv.shift()
     if (!a.startsWith('--')) args.push(a)
+    else if (['--compact', '--direct', '--issues'].includes(a)) opt[a.slice(2)] = true
     else if (a === '--history') opt.history = true
     else if (a === '--dry-run') opt.dry = true
     else if (a === '--remove') opt.remove = true
@@ -60,6 +62,9 @@ try {
         '--acceptance',
         '--description',
         '--for',
+        '--from',
+        '--limit',
+        '--offset',
         '--test',
       ].includes(a) &&
       argv.length &&
@@ -73,6 +78,7 @@ try {
   const [cmd, a, b] = args,
     root = path.resolve(opt.root || path.dirname(kit)),
     workspace = path.join(root, '.sdkplan')
+  const query = queryOptions(cmd, a, opt)
   if (opt.brief && (!['plan', 'init'].includes(cmd) || opt.example)) throw Error('--brief 仅用于新计划')
   const inputJSON = (name) => JSON.parse(fs.readFileSync(path.resolve(root, name), 'utf8').replace(/^\uFEFF/, ''))
   if (opt.child && cmd !== 'split') throw Error('--child 仅用于 split')
@@ -285,7 +291,10 @@ try {
     case 'artifacts': {
       const p = validate(read())
       const files = artifactReport(p.tasks, root)
-      out(a ? files.taskFiles(codes(p).resolve(a)) : files.list())
+      const { resolve } = codes(p)
+      const id = a && resolve(a)
+      if (query.compact) out(artifactPage(p.tasks, files, id, query, resolve))
+      else out(id ? files.taskFiles(id) : files.list())
       break
     }
     case 'validate':
@@ -304,15 +313,9 @@ try {
         const id = managedPlan(file, workspace)
         if (id) archivePlan(workspace, id)
       }
-      if (cmd !== 'validate' && p.tasks.some((t) => t.artifacts?.length)) {
-        const files = artifactReport(p.tasks, root)
-        for (const task of r.next) {
-          const { inputs, outputs } = files.taskFiles(task.id)
-          if (inputs.length) task.inputs = inputs
-          if (outputs.length) task.outputs = outputs
-        }
-      }
-      out(cmd === 'next' ? r.next : cmd === 'validate' ? { valid: true, warnings: r.warnings } : r)
+      if (cmd !== 'validate') attachFiles(r.next, p.tasks, root, query.compact)
+      if (cmd === 'status' && query.compact) out(compactStatus(r))
+      else out(cmd === 'next' ? r.next : cmd === 'validate' ? { valid: true, warnings: r.warnings } : r)
       break
     }
     case 'phase-code':
@@ -434,6 +437,9 @@ try {
     default:
       out(
         'node sdkplan/cli.js [--plan 标识] migrate|plans [--history]|history [--plan 标识]|archive [--plan 标识] [--dry-run]|restore --plan 标识 --reason 原因 [--dry-run]|init|plan [new|software-site|existing|feature|global|fix] [L1|L2|L3] [--title 名称] [--name 中文文件名] [--brief JSON] | quality | tree TASK JSON [--dry-run] | subtask TASK --title 子任务名称 [--minutes 分钟] [--acceptance 标准] [--test 方法] | split TASK --child ID --title 中文名称 | sync | horizon roadmap|execution|unset | rename --plan 标识 --name 中文文件名 [--dry-run] | number | phase-code PHASE CODE|reset | validate | status | next | estimate ID MINUTES|auto | schedule --at ISO_TIME | artifact ID PATH [--description 用途] [--for ID,ID] [--remove --reason 原因] | artifacts [ID] | update ID STATUS [--cascade] [--reason TEXT] [--evidence TEXT] | adapter install|update|remove claude|codex|deepseek [--dry-run] | doctor | dashboard [--port N] [--root DIR] [--file FILE]',
+      )
+      console.log(
+        'next|status [--compact] · artifacts [ID] [--compact] [--direct] [--from ID] [--issues] [--limit 1..100] [--offset N]',
       )
       if (cmd && cmd !== 'help') process.exitCode = 1
   }
